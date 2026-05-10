@@ -1,0 +1,80 @@
+.register-container {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ececf4;
+    font-family: 'Inter', sans-serif;
+  }
+  
+  .register-box {
+    background: #fff;
+    width: 100%;
+    max-width: 480px;
+    padding: 40px;
+    border-radius: 20px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+  }
+  
+  .register-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1f2937;
+    margin-bottom: 8px;
+    text-align: center;
+  }
+  
+  .register-subtitle {
+    font-size: 14px;
+    color: #6b7280;
+    margin-bottom: 24px;
+    text-align: center;
+  }
+  
+  .register-alert {
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  .register-alert.error {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #f87171;
+  }
+  .register-alert.success {
+    background: #d1fae5;
+    color: #065f46;
+    border: 1px solid #34d399;
+  }
+  
+  .register-btn {
+    margin-top: 10px;
+    background: #7c3aed;
+    color: #fff;
+    border: none;
+    padding: 14px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  
+  .register-btn:hover:not(:disabled) {
+    background: #6d28d9;
+  }
+  
+  .dash-spinner {
+    width: 36px;
+    height: 36px;
+    border: 3px solid #e5e5f0;
+    border-top-color: #7c3aed;
+    border-radius: 50%;
+    animation: dash-spin 1s linear infinite;
+  }
+  
+  @keyframes dash-spin {
+    to { transform: rotate(360deg); }
+  }

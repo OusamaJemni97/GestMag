@@ -1,0 +1,271 @@
+/* ─────────────────────────────────────────────────────────────────
+   Demande Produit  –  GestMag
+   Style cohérent avec le Dashboard et ProduitsManagement
+───────────────────────────────────────────────────────────────── */
+
+.demande-produit-container {
+  padding: 24px 28px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.demande-produit-header {
+  margin-bottom: 24px;
+}
+
+.demande-produit-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.demande-produit-subtitle {
+  font-size: 13px;
+  color: #6b7280;
+  margin-top: 4px;
+}
+
+/* ── message ── */
+.demande-message {
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.demande-message.success {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.demande-message.error {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.demande-message-close {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: inherit;
+  line-height: 1;
+}
+
+/* ── grid ── */
+.demande-produit-grid {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 24px;
+}
+
+/* ── cards ── */
+.demande-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+
+.demande-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+/* ── form ── */
+.demande-form-group {
+  margin-bottom: 14px;
+}
+
+.demande-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4b5563;
+  margin-bottom: 5px;
+}
+
+.demande-select,
+.demande-input,
+.demande-textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #1f2937;
+  background: #f9fafb;
+  transition: border-color .2s, box-shadow .2s;
+  font-family: inherit;
+}
+
+.demande-select:focus,
+.demande-input:focus,
+.demande-textarea:focus {
+  outline: none;
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124,58,237,.15);
+  background: #fff;
+}
+
+.demande-textarea {
+  resize: vertical;
+  min-height: 70px;
+}
+
+.demande-submit-btn {
+  width: 100%;
+  padding: 10px;
+  background: #7c3aed;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .2s;
+  margin-top: 4px;
+}
+
+.demande-submit-btn:hover:not(:disabled) {
+  background: #6d28d9;
+}
+
+.demande-submit-btn:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+/* ── loader ── */
+.demande-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.demande-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #e5e7eb;
+  border-top-color: #7c3aed;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  margin-bottom: 10px;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.demande-empty {
+  text-align: center;
+  color: #9ca3af;
+  font-size: 14px;
+  padding: 30px 0;
+}
+
+/* ── table ── */
+.demande-table-wrap {
+  overflow-x: auto;
+}
+
+.demande-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.demande-table thead th {
+  background: #f9fafb;
+  color: #6b7280;
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  padding: 10px 10px;
+  text-align: left;
+  border-bottom: 2px solid #e5e7eb;
+  white-space: nowrap;
+}
+
+.demande-table tbody td {
+  padding: 10px;
+  border-bottom: 1px solid #f3f4f6;
+  color: #374151;
+  vertical-align: middle;
+}
+
+.demande-table tbody tr:hover {
+  background: #faf5ff;
+}
+
+.demande-justif-cell {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── status badges ── */
+.status-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-approved {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.badge-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* ── actions ── */
+.demande-delete-btn {
+  background: #fef2f2;
+  color: #dc2626;
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .2s;
+}
+
+.demande-delete-btn:hover {
+  background: #fee2e2;
+}
+
+/* ── responsive ── */
+@media (max-width: 820px) {
+  .demande-produit-grid {
+    grid-template-columns: 1fr;
+  }
+}

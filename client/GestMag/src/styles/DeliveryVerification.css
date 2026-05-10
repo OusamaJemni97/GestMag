@@ -1,0 +1,134 @@
+/* ─────────────────────────────────────────────────────────────────
+   DeliveryVerification.css  –  GestMag
+   Security Focus Theme
+───────────────────────────────────────────────────────────────── */
+
+.verify-container {
+    animation: fadeIn 0.4s ease-out;
+}
+
+.verify-header { margin-bottom: 24px; }
+
+.verify-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 28px;
+    align-items: start;
+}
+
+/* ── Result Section ── */
+.verify-placeholder {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #9ca3af;
+    background: rgba(255,255,255,0.4);
+    border-radius: 24px;
+    border: 2px dashed #d1d5db;
+    padding: 40px;
+}
+
+.pulse-icon {
+    font-size: 50px;
+    margin-bottom: 16px;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% { transform: scale(0.95); opacity: 0.5; }
+    50% { transform: scale(1.05); opacity: 0.8; }
+    100% { transform: scale(0.95); opacity: 0.5; }
+}
+
+/* ── Verification Cards ── */
+.verify-card {
+    background: #f0f0f8;
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 
+        10px 10px 20px rgba(166, 166, 200, 0.3),
+        -8px -8px 16px #ffffff;
+    border: 1px solid rgba(255,255,255,0.5);
+}
+
+.verify-card.success {
+    border-top: 5px solid #10b981;
+}
+
+.verify-card.error {
+    border-top: 5px solid #ef4444;
+}
+
+.success-badge {
+    background: #10b981;
+    color: white;
+    font-weight: 700;
+    padding: 8px 16px;
+    border-radius: 50px;
+    display: inline-block;
+    margin-bottom: 24px;
+    font-size: 14px;
+    box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
+}
+
+.snapshot-details {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.detail-item label {
+    font-size: 11px;
+    color: #9ca3af;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: block;
+    margin-bottom: 4px;
+}
+
+.detail-item .val {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.detail-item .val.admin {
+    color: #7c3aed;
+}
+
+.detail-divider {
+    height: 1px;
+    background: #e5e5f0;
+    margin: 8px 0;
+}
+
+.security-footer {
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid #e5e5f0;
+    font-size: 12px;
+    color: #9ca3af;
+    font-style: italic;
+}
+
+/* ── Error State ── */
+.error-icon { font-size: 40px; }
+.error-msg { 
+    font-size: 18px; 
+    font-weight: 600; 
+    color: #b91c1c;
+    margin: 12px 0;
+}
+.warning-note {
+    font-size: 13px;
+    color: #6b7280;
+    background: #fff5f5;
+    padding: 10px;
+    border-radius: 8px;
+}
+
+@media (max-width: 800px) {
+    .verify-grid { grid-template-columns: 1fr; }
+}
