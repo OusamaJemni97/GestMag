@@ -8,20 +8,27 @@ dotenv.config();
  * إعداد الاتصال بقاعدة البيانات MySQL
  * يتم جلب الإعدادات من ملف .env لضمان الأمان
  */
-const db = mysql.createConnection({
-  host:     process.env.DB_HOST,
-  user:     process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
+const pool = mysql.createPool({
+  host:              process.env.DB_HOST,
+  user:              process.env.DB_USER,
+  password:          process.env.DB_PASSWORD,
+  database:          process.env.DB_NAME,
+  port:              process.env.DB_PORT || 3306,
+  connectionLimit:   10,
+  waitForConnections: true,
+  queueLimit:        0,
 });
 
-// محاولة الاتصال والتحقق من النجاح
-db.connect((err) => {
+// Vérification initiale
+pool.getConnection((err, conn) => {
   if (err) {
     console.error('❌ MySQL Error:', err.message);
-    process.exit(1); // إيقاف التطبيق في حال فشل الاتصال
+    process.exit(1);
   }
   console.log('✅ MySQL Connected');
+  conn.release();
 });
+
+const db = pool;
 
 export default db;

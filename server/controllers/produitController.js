@@ -154,7 +154,7 @@ export const deleteProduit = (req, res) => {
   const checkQuery = `
     SELECT 
       (SELECT COUNT(*) FROM mouvements_stock WHERE produit_id = ?) +
-      (SELECT COUNT(*) FROM demande_details  WHERE produit_id = ?) AS total
+      (SELECT COUNT(*) FROM demandes_departement WHERE produit_id = ?) AS total
   `;
 
   db.query(checkQuery, [id, id], (err, results) => {
