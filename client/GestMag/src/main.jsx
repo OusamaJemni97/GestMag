@@ -17,7 +17,7 @@ try {
   createRoot(rootEl).render(
     <StrictMode>
       <ErrorBoundary>
-        <BrowserRouter>
+        <BrowserRouter basename="/GestMag">
           <App />
         </BrowserRouter>
       </ErrorBoundary>
