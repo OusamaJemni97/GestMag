@@ -80,93 +80,120 @@ export const processScan = (req, res) => {
 };
 
 // ─── Generate QR on Handover (When approved and delivered) ───
-export const generateHandoverQR = (req, res) => {
+export const generateHandoverQR = async (req, res) => {
     const { demande_id, produit_id, location } = req.body;
 
     if (!demande_id || !produit_id) {
         return res.status(400).json({ success: false, message: 'ID de demande et ID de produit requis' });
     }
 
-    const promiseDb = db.promise();
-    const query = `
-        SELECT d.*, p.nom as product_name, p.code as product_code, u.nom as demandeur_nom, u.prenom as demandeur_prenom
-        FROM demandes_departement d
-        JOIN produits p ON d.produit_id = p.id
-        JOIN users u ON d.demandeur_id = u.id
-        WHERE d.id = ? AND d.produit_id = ? AND d.statut = 'ACCEPTEE'
-    `;
+    let conn;
+    try {
+        conn = await db.promise().getConnection();
+        await conn.beginTransaction();
 
-    promiseDb.query(query, [demande_id, produit_id])
-        .then(async ([results]) => {
-            if (results.length === 0) {
-                return res.status(404).json({ success: false, message: 'Demande non trouvée ou non acceptée' });
-            }
+        const [demandeRows] = await conn.query(
+            `SELECT d.*, p.nom as product_name, p.code as product_code, p.quantite as stock_quantite,
+                    u.nom as demandeur_nom, u.prenom as demandeur_prenom
+             FROM demandes_departement d
+             JOIN produits p ON d.produit_id = p.id
+             JOIN users u ON d.demandeur_id = u.id
+             WHERE d.id = ? AND d.produit_id = ? AND d.statut = 'ACCEPTEE'
+             FOR UPDATE`,
+            [demande_id, produit_id]
+        );
 
-            const details = results[0];
-            const quantite = details.quantite || 1;
-            const now = new Date().toISOString();
-            const requester = `${details.demandeur_prenom} ${details.demandeur_nom}`;
+        if (demandeRows.length === 0) {
+            await conn.rollback();
+            return res.status(404).json({ success: false, message: 'Demande non trouvée ou non acceptée' });
+        }
 
-            const units = [];
-            const qrList = [];
+        const details = demandeRows[0];
+        const quantite = details.quantite || 1;
 
-            for (let i = 0; i < quantite; i++) {
-                const uuid = uuidv4();
-                const signature = signData(uuid);
+        // Vérification du stock
+        if (details.stock_quantite < quantite) {
+            await conn.rollback();
+            return res.status(400).json({
+                success: false,
+                message: `Stock insuffisant : ${details.stock_quantite} disponible(s), ${quantite} demandé(s)`,
+            });
+        }
 
-                units.push([produit_id, uuid, 'Delivered', signature]);
+        // Déduction du stock
+        await conn.query(
+            'UPDATE produits SET quantite = quantite - ? WHERE id = ? AND quantite >= ?',
+            [quantite, produit_id, quantite]
+        );
 
-                qrList.push({
-                    label: `Unité #${i + 1} / ${quantite}`,
-                    qr_data: { id: uuid, sig: signature },
-                    unit_uuid: uuid,
-                    product_name: details.product_name,
-                    product_code: details.product_code,
-                    requested_by: requester,
-                    demande_id: demande_id,
-                    handover_date: now,
-                });
-            }
+        // Enregistrement du mouvement de sortie
+        await conn.query(
+            'INSERT INTO mouvements_stock (produit_id, type, quantite, utilisateur_id) VALUES (?, ?, ?, ?)',
+            [produit_id, 'SORTIE', quantite, req.user.id]
+        );
 
-            try {
-                // Insert all units
-                const insertQuery = 'INSERT INTO product_units (product_id, unit_uuid, current_status, qr_signature) VALUES ?';
-                const [insertResult] = await promiseDb.query(insertQuery, [units]);
+        // Génération des unités QR
+        const now = new Date().toISOString();
+        const requester = `${details.demandeur_prenom} ${details.demandeur_nom}`;
+        const units = [];
+        const qrList = [];
 
-                const startId = insertResult.insertId;
+        for (let i = 0; i < quantite; i++) {
+            const uuid = uuidv4();
+            const signature = signData(uuid);
 
-                // Logs and deliveries for each unit
-                for (let i = 0; i < quantite; i++) {
-                    const unitId = startId + i;
-                    const snapshot = qrList[i];
+            units.push([produit_id, uuid, 'Delivered', signature]);
 
-                    await promiseDb.query(
-                        'INSERT INTO tracking_logs (unit_id, status, location, scanned_by) VALUES (?, ?, ?, ?)',
-                        [unitId, 'Delivered', location || 'Bureau de remise', req.user.id]
-                    );
+            qrList.push({
+                label: `Unité #${i + 1} / ${quantite}`,
+                qr_data: { id: uuid, sig: signature },
+                unit_uuid: uuid,
+                product_name: details.product_name,
+                product_code: details.product_code,
+                requested_by: requester,
+                demande_id: demande_id,
+                handover_date: now,
+            });
+        }
 
-                    await promiseDb.query(
-                        'INSERT INTO deliveries (unit_id, delivered_to, location, verified_by, final_qr_signature, snapshot_data) VALUES (?, ?, ?, ?, ?, ?)',
-                        [unitId, requester, location || 'Bureau de remise', req.user.id, snapshot.qr_data.sig, JSON.stringify(snapshot)]
-                    );
-                }
+        const [insertResult] = await conn.query(
+            'INSERT INTO product_units (product_id, unit_uuid, current_status, qr_signature) VALUES ?',
+            [units]
+        );
 
-                res.status(200).json({
-                    success: true,
-                    message: `${quantite} QR codes générés avec succès`,
-                    quantite: quantite,
-                    qr_list: qrList,
-                });
+        const startId = insertResult.insertId;
 
-            } catch (error) {
-                console.error('❌ Error generating QR units:', error);
-                res.status(500).json({ success: false, message: 'Erreur lors de la création des unités' });
-            }
-        })
-        .catch((err) => {
-            console.error('❌ Query error:', err);
-            res.status(500).json({ success: false, message: 'Erreur serveur' });
+        for (let i = 0; i < quantite; i++) {
+            const unitId = startId + i;
+            const snapshot = qrList[i];
+
+            await conn.query(
+                'INSERT INTO tracking_logs (unit_id, status, location, scanned_by) VALUES (?, ?, ?, ?)',
+                [unitId, 'Delivered', location || 'Bureau de remise', req.user.id]
+            );
+
+            await conn.query(
+                'INSERT INTO deliveries (unit_id, delivered_to, location, verified_by, final_qr_signature, snapshot_data) VALUES (?, ?, ?, ?, ?, ?)',
+                [unitId, requester, location || 'Bureau de remise', req.user.id, snapshot.qr_data.sig, JSON.stringify(snapshot)]
+            );
+        }
+
+        await conn.commit();
+
+        res.status(200).json({
+            success: true,
+            message: `${quantite} QR codes générés avec succès`,
+            quantite: quantite,
+            qr_list: qrList,
         });
+
+    } catch (error) {
+        if (conn) await conn.rollback();
+        console.error('❌ Error generating QR units:', error);
+        res.status(500).json({ success: false, message: 'Erreur lors de la génération du QR' });
+    } finally {
+        if (conn) conn.release();
+    }
 };
 
 // ─── Verify Final QR (History lookup) ───

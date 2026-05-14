@@ -4,22 +4,59 @@ import db from '../config/db.js';
 import { verifySignature } from '../services/qrService.js'; // optional use
 
 /**
- * Create a new department demand (responsable only)
+ * Create one or more department demands (responsable only)
+ * Accepts: { items: [{ produit_id, quantite }], justification }
+ * All items are inserted in a single transaction.
  */
 export const createDemande = (req, res) => {
-  const { produit_id, quantite, justification } = req.body;
-  const demandeur_id = req.user.id; // set by auth middleware
-  if (!produit_id || !quantite) {
-    return res.status(400).json({ success: false, message: 'Produit et quantité requis' });
+  const { items, justification } = req.body;
+  const demandeur_id = req.user.id;
+
+  if (!items || !Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ success: false, message: 'Au moins un produit requis' });
   }
-  const query = `INSERT INTO demandes_departement (demandeur_id, produit_id, quantite, justification)
-                 VALUES (?,?,?,?)`;
-  db.query(query, [demandeur_id, produit_id, quantite, justification || null], (err, result) => {
+
+  for (const item of items) {
+    if (!item.produit_id || !item.quantite || item.quantite < 1) {
+      return res.status(400).json({ success: false, message: 'Chaque produit doit avoir un ID et une quantité valide' });
+    }
+  }
+
+  const query = `INSERT INTO demandes_departement (demandeur_id, produit_id, quantite, justification) VALUES (?,?,?,?)`;
+
+  db.beginTransaction((err) => {
     if (err) {
-      console.error('Create demande error:', err);
+      console.error('Begin transaction error:', err);
       return res.status(500).json({ success: false, message: 'Erreur serveur' });
     }
-    res.status(201).json({ success: true, id: result.insertId, message: 'Demande créée' });
+
+    let completed = 0;
+    const total = items.length;
+
+    const insertNext = (index) => {
+      if (index >= total) {
+        return db.commit((commitErr) => {
+          if (commitErr) {
+            return db.rollback(() => {
+              res.status(500).json({ success: false, message: 'Erreur lors de la validation' });
+            });
+          }
+          res.status(201).json({ success: true, message: `${total} demande(s) créée(s)`, count: total });
+        });
+      }
+
+      const item = items[index];
+      db.query(query, [demandeur_id, item.produit_id, item.quantite, justification || null], (queryErr) => {
+        if (queryErr) {
+          return db.rollback(() => {
+            res.status(500).json({ success: false, message: 'Erreur lors de l\'insertion d\'un produit' });
+          });
+        }
+        insertNext(index + 1);
+      });
+    };
+
+    insertNext(0);
   });
 };
 
@@ -28,7 +65,11 @@ export const createDemande = (req, res) => {
  */
 export const getMyDemandes = (req, res) => {
   const userId = req.user.id;
-  const query = `SELECT * FROM demandes_departement WHERE demandeur_id = ? ORDER BY created_at DESC`;
+  const query = `SELECT d.*, p.nom AS produit_nom
+                 FROM demandes_departement d
+                 JOIN produits p ON d.produit_id = p.id
+                 WHERE d.demandeur_id = ?
+                 ORDER BY d.created_at DESC`;
   db.query(query, [userId], (err, rows) => {
     if (err) return res.status(500).json({ success: false, message: 'Erreur DB' });
     res.json({ success: true, data: rows });
@@ -39,7 +80,7 @@ export const getMyDemandes = (req, res) => {
  * Get all demands (admin/gestionnaire only)
  */
 export const getAllDemandes = (req, res) => {
-  const query = `SELECT d.*, p.nom AS product_name, u.nom AS demandeur_nom, u.prenom AS demandeur_prenom
+  const query = `SELECT d.*, p.nom AS product_name, p.quantite AS stock_quantite, u.nom AS demandeur_nom, u.prenom AS demandeur_prenom
                  FROM demandes_departement d
                  JOIN produits p ON d.produit_id = p.id
                  JOIN users u ON d.demandeur_id = u.id

@@ -8,14 +8,15 @@ const authHeaders = () => ({
   Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
 });
 
+const emptyItem = () => ({ produit_id: '', quantite: 1 });
+
 const DemandeProduit = () => {
   const [produits, setProduits] = useState([]);
   const [demandes, setDemandes] = useState([]);
   const [loadingProduits, setLoadingProduits] = useState(true);
   const [loadingDemandes, setLoadingDemandes] = useState(true);
 
-  const [produitId, setProduitId] = useState('');
-  const [quantite, setQuantite] = useState(1);
+  const [items, setItems] = useState([emptyItem()]);
   const [justification, setJustification] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
@@ -49,15 +50,35 @@ const DemandeProduit = () => {
     fetchDemandes();
   }, []);
 
+  const addItem = () => {
+    setItems((prev) => [...prev, emptyItem()]);
+  };
+
+  const removeItem = (index) => {
+    setItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const updateItem = (index, field, value) => {
+    setItems((prev) => {
+      const next = [...prev];
+      next[index] = { ...next[index], [field]: value };
+      return next;
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!produitId) {
-      setMessage({ type: 'error', text: 'Veuillez sélectionner un produit' });
+
+    const validItems = items.filter((it) => it.produit_id !== '');
+    if (validItems.length === 0) {
+      setMessage({ type: 'error', text: 'Veuillez sélectionner au moins un produit' });
       return;
     }
-    if (quantite < 1) {
-      setMessage({ type: 'error', text: 'La quantité doit être au moins 1' });
-      return;
+    for (const it of validItems) {
+      if (it.quantite < 1) {
+        setMessage({ type: 'error', text: 'La quantité doit être au moins 1' });
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -67,13 +88,18 @@ const DemandeProduit = () => {
       const res = await fetch(`${API}/demandes`, {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ produit_id: parseInt(produitId), quantite, justification }),
+        body: JSON.stringify({
+          items: validItems.map((it) => ({
+            produit_id: parseInt(it.produit_id),
+            quantite: parseInt(it.quantite),
+          })),
+          justification,
+        }),
       });
       const data = await res.json();
       if (res.ok) {
-        setMessage({ type: 'success', text: 'Demande créée avec succès' });
-        setProduitId('');
-        setQuantite(1);
+        setMessage({ type: 'success', text: `${data.count || validItems.length} demande(s) créée(s) avec succès` });
+        setItems([emptyItem()]);
         setJustification('');
         fetchDemandes();
       } else {
@@ -133,34 +159,50 @@ const DemandeProduit = () => {
         <div className="demande-card demande-form-card">
           <h3 className="demande-card-title">Nouvelle Demande</h3>
           <form onSubmit={handleSubmit}>
-            <div className="demande-form-group">
-              <label className="demande-label">Produit</label>
-              <select
-                className="demande-select"
-                value={produitId}
-                onChange={(e) => setProduitId(e.target.value)}
-                disabled={loadingProduits}
-              >
-                <option value="">
-                  {loadingProduits ? 'Chargement...' : '-- Sélectionner un produit --'}
-                </option>
-                {produits.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nom} (Stock: {p.quantite || 0})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="demande-form-group">
-              <label className="demande-label">Quantité</label>
-              <input
-                type="number"
-                className="demande-input"
-                value={quantite}
-                onChange={(e) => setQuantite(Math.max(1, parseInt(e.target.value) || 1))}
-                min="1"
-              />
+            <div className="demande-items-table">
+              <div className="demande-items-header">
+                <span className="dh-produit">Produit</span>
+                <span className="dh-qte">Qté</span>
+                <span className="dh-action" />
+              </div>
+              {items.map((item, idx) => (
+                <div key={idx} className="demande-item-row">
+                  <select
+                    className="demande-select"
+                    value={item.produit_id}
+                    onChange={(e) => updateItem(idx, 'produit_id', e.target.value)}
+                    disabled={loadingProduits}
+                  >
+                    <option value="">
+                      {loadingProduits ? 'Chargement...' : '-- Produit --'}
+                    </option>
+                    {produits.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nom} (Stock: {p.quantite || 0})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    className="demande-input demande-qty-input"
+                    value={item.quantite}
+                    onChange={(e) => updateItem(idx, 'quantite', Math.max(1, parseInt(e.target.value) || 1))}
+                    min="1"
+                  />
+                  <button
+                    type="button"
+                    className="demande-remove-item-btn"
+                    onClick={() => removeItem(idx)}
+                    disabled={items.length <= 1}
+                    title="Supprimer ce produit"
+                  >
+                    &times;
+                  </button>
+                </div>
+              ))}
+              <button type="button" className="demande-add-item-btn" onClick={addItem}>
+                + Ajouter un produit
+              </button>
             </div>
 
             <div className="demande-form-group">
@@ -174,14 +216,14 @@ const DemandeProduit = () => {
               />
             </div>
 
-            <button
-              type="submit"
-              className="demande-submit-btn"
-              disabled={submitting}
-            >
+            <button type="submit" className="demande-submit-btn" disabled={submitting}>
               {submitting ? 'Envoi en cours...' : 'Soumettre la demande'}
             </button>
           </form>
+
+          <div className="demande-info-hint">
+            Tous les produits ci-dessus seront inclus dans une seule demande groupée.
+          </div>
         </div>
 
         {/* ── Liste des demandes ── */}

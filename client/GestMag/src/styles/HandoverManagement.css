@@ -288,6 +288,16 @@
     white-space: nowrap;
 }
 
+.handover-prod-stock {
+    font-size: 12px;
+    color: #10b981;
+    font-weight: 600;
+    background: #ecfdf5;
+    padding: 3px 10px;
+    border-radius: 10px;
+    white-space: nowrap;
+}
+
 .btn-generate {
     padding: 10px 16px;
     background: #7c3aed;
@@ -399,6 +409,85 @@
     font-size: 12px;
     color: #9ca3af;
     font-style: italic;
+}
+
+/* ── Grouped request cards ── */
+.request-group-card {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+}
+
+.request-group-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.request-group-user {
+    font-weight: 600;
+    font-size: 14px;
+    color: #1f2937;
+}
+
+.request-group-date {
+    font-size: 12px;
+    color: #9ca3af;
+}
+
+.request-group-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.request-group-table thead th {
+    background: #f3f4f6;
+    color: #6b7280;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    padding: 6px 8px;
+    text-align: left;
+    border-bottom: 1px solid #d1d5db;
+}
+
+.request-group-table tbody td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #e5e7eb;
+    color: #374151;
+    vertical-align: middle;
+}
+
+.request-group-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.request-group-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.request-group-actions .btn-approve,
+.request-group-actions .btn-reject {
+    flex: 1;
+    padding: 7px 12px;
+    font-size: 12px;
+}
+
+/* ── Justification cell truncation ── */
+.demande-justif-cell {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 @media print {
