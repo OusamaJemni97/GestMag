@@ -245,6 +245,7 @@ const DemandeProduit = () => {
                     <th>Qté</th>
                     <th>Justification</th>
                     <th>Statut</th>
+                    <th>Motif</th>
                     <th>Date</th>
                     <th>Actions</th>
                   </tr>
@@ -256,6 +257,7 @@ const DemandeProduit = () => {
                       <td>{d.quantite}</td>
                       <td className="demande-justif-cell">{d.justification || '—'}</td>
                       <td>{statusBadge(d.statut)}</td>
+                      <td className="demande-motif-cell">{d.commentaire_admin || '—'}</td>
                       <td>{new Date(d.created_at).toLocaleDateString('fr-FR')}</td>
                       <td>
                         {d.statut === 'EN_ATTENTE' && (

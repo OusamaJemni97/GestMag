@@ -24,39 +24,49 @@ export const createDemande = (req, res) => {
 
   const query = `INSERT INTO demandes_departement (demandeur_id, produit_id, quantite, justification) VALUES (?,?,?,?)`;
 
-  db.beginTransaction((err) => {
-    if (err) {
-      console.error('Begin transaction error:', err);
+  db.getConnection((connErr, conn) => {
+    if (connErr) {
+      console.error('Get connection error:', connErr);
       return res.status(500).json({ success: false, message: 'Erreur serveur' });
     }
 
-    let completed = 0;
-    const total = items.length;
-
-    const insertNext = (index) => {
-      if (index >= total) {
-        return db.commit((commitErr) => {
-          if (commitErr) {
-            return db.rollback(() => {
-              res.status(500).json({ success: false, message: 'Erreur lors de la validation' });
-            });
-          }
-          res.status(201).json({ success: true, message: `${total} demande(s) créée(s)`, count: total });
-        });
+    conn.beginTransaction((txErr) => {
+      if (txErr) {
+        conn.release();
+        console.error('Begin transaction error:', txErr);
+        return res.status(500).json({ success: false, message: 'Erreur serveur' });
       }
 
-      const item = items[index];
-      db.query(query, [demandeur_id, item.produit_id, item.quantite, justification || null], (queryErr) => {
-        if (queryErr) {
-          return db.rollback(() => {
-            res.status(500).json({ success: false, message: 'Erreur lors de l\'insertion d\'un produit' });
+      const total = items.length;
+
+      const insertNext = (index) => {
+        if (index >= total) {
+          return conn.commit((commitErr) => {
+            if (commitErr) {
+              return conn.rollback(() => {
+                conn.release();
+                res.status(500).json({ success: false, message: 'Erreur lors de la validation' });
+              });
+            }
+            conn.release();
+            res.status(201).json({ success: true, message: `${total} demande(s) créée(s)`, count: total });
           });
         }
-        insertNext(index + 1);
-      });
-    };
 
-    insertNext(0);
+        const item = items[index];
+        conn.query(query, [demandeur_id, item.produit_id, item.quantite, justification || null], (queryErr) => {
+          if (queryErr) {
+            return conn.rollback(() => {
+              conn.release();
+              res.status(500).json({ success: false, message: "Erreur lors de l'insertion d'un produit" });
+            });
+          }
+          insertNext(index + 1);
+        });
+      };
+
+      insertNext(0);
+    });
   });
 };
 
@@ -98,12 +108,15 @@ export const updateStatut = (req, res) => {
   const { id } = req.params;
   const { statut, commentaire_admin } = req.body; // statut: 'ACCEPTEE' or 'REJETEE'
   if (!['ACCEPTEE', 'REJETEE'].includes(statut)) {
-    return res.status(400).json({ success: false, message: 'Statut غير صالح' });
+    return res.status(400).json({ success: false, message: 'Statut invalide' });
+  }
+  if (statut === 'REJETEE' && !commentaire_admin?.trim()) {
+    return res.status(400).json({ success: false, message: 'Un motif de rejet est requis' });
   }
   const query = `UPDATE demandes_departement SET statut = ?, commentaire_admin = ? WHERE id = ?`;
   db.query(query, [statut, commentaire_admin || null, id], (err, result) => {
     if (err) return res.status(500).json({ success: false, message: 'Erreur DB' });
-    res.json({ success: true, message: 'Statut محدث', affectedRows: result.affectedRows });
+    res.json({ success: true, message: 'Statut mis à jour', affectedRows: result.affectedRows });
   });
 };
 

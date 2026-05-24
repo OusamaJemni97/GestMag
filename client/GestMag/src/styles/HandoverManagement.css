@@ -405,6 +405,66 @@
     background: #4b5563;
 }
 
+/* ── Reject Modal ── */
+.handover-reject-modal {
+    max-width: 460px;
+}
+
+.reject-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 6px;
+}
+
+.reject-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #1f2937;
+    background: #f9fafb;
+    font-family: inherit;
+    resize: vertical;
+    min-height: 80px;
+    box-sizing: border-box;
+}
+
+.reject-textarea:focus {
+    outline: none;
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239,68,68,.15);
+    background: #fff;
+}
+
+.reject-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.reject-actions .btn-reject {
+    flex: 1;
+}
+
+.btn-cancel {
+    padding: 8px 16px;
+    background: #f3f4f6;
+    color: #4b5563;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+    transition: background .2s;
+}
+
+.btn-cancel:hover {
+    background: #e5e7eb;
+}
+
 .hint {
     font-size: 12px;
     color: #9ca3af;

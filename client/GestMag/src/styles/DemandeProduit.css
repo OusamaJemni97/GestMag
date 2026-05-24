@@ -295,6 +295,15 @@
   white-space: nowrap;
 }
 
+.demande-motif-cell {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #dc2626;
+  font-size: 12px;
+}
+
 /* ── status badges ── */
 .status-badge {
   display: inline-block;

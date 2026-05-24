@@ -22,6 +22,9 @@ const HandoverManagement = () => {
   const [generatedQR, setGeneratedQR] = useState(null);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null); // { ids: number[] }
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectSending, setRejectSending] = useState(false);
 
   const authHeaders = () => ({
     'Content-Type': 'application/json',
@@ -50,7 +53,7 @@ const HandoverManagement = () => {
     }
   };
 
-  const batchAction = async (ids, statut) => {
+  const batchAction = async (ids, statut, comment) => {
     try {
       setError(null);
       await Promise.all(
@@ -58,7 +61,7 @@ const HandoverManagement = () => {
           fetch(`${API_DEMANDES}/${id}/statut`, {
             method: 'PUT',
             headers: authHeaders(),
-            body: JSON.stringify({ statut }),
+            body: JSON.stringify({ statut, commentaire_admin: comment || null }),
           })
         )
       );
@@ -69,6 +72,24 @@ const HandoverManagement = () => {
     } catch {
       setError('Erreur réseau lors du traitement groupé');
     }
+  };
+
+  const handleRejectClick = (ids) => {
+    setRejectTarget({ ids });
+    setRejectReason('');
+    setError(null);
+  };
+
+  const handleRejectConfirm = async () => {
+    if (!rejectReason.trim()) {
+      setError('Veuillez saisir un motif de rejet');
+      return;
+    }
+    setRejectSending(true);
+    await batchAction(rejectTarget.ids, 'REJETEE', rejectReason.trim());
+    setRejectSending(false);
+    setRejectTarget(null);
+    setRejectReason('');
   };
 
   const handleGenerateQR = async (demandeId, produitId) => {
@@ -187,7 +208,7 @@ const HandoverManagement = () => {
                       </button>
                       <button
                         className="btn-reject"
-                        onClick={() => batchAction(items.map((d) => d.id), 'REJETEE')}
+                        onClick={() => handleRejectClick(items.map((d) => d.id))}
                       >
                         Rejeter tout ({items.length})
                       </button>
@@ -245,6 +266,46 @@ const HandoverManagement = () => {
           </>
         )}
       </div>
+
+      {/* ── Modal de rejet ── */}
+      {rejectTarget && (
+        <div className="handover-modal-overlay">
+          <div className="handover-modal handover-reject-modal">
+            <div className="modal-header">
+              <h3>Rejeter {rejectTarget.ids.length} demande(s)</h3>
+              <button onClick={() => { setRejectTarget(null); setRejectReason(''); }}>
+                &times;
+              </button>
+            </div>
+            <div className="modal-body">
+              <label className="reject-label">Motif du rejet :</label>
+              <textarea
+                className="reject-textarea"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                rows={4}
+                placeholder="Expliquez la raison du rejet..."
+                autoFocus
+              />
+              <div className="reject-actions">
+                <button
+                  className="btn-reject"
+                  onClick={handleRejectConfirm}
+                  disabled={rejectSending}
+                >
+                  {rejectSending ? 'Envoi...' : 'Confirmer le rejet'}
+                </button>
+                <button
+                  className="btn-cancel"
+                  onClick={() => { setRejectTarget(null); setRejectReason(''); }}
+                >
+                  Annuler
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Modal QR ── */}
       {selectedGroup && (
