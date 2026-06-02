@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import '../styles/ProduitsManagement.css';
+import MovementsView from './Movements/MovementsView.jsx';
  
 const API            = 'http://localhost:5000/api/gestionProduits';
 const API_CATEGORIES = `${API}/categories`;
@@ -454,35 +455,7 @@ const ProduitsManagement = () => {
 
       {/* ══ MOVEMENTS VIEW ══ */}
       {activeTab === 'movements' && (
-        <div className="pm-history-wrapper">
-          <table className="pm-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Produit</th>
-                <th>Type</th>
-                <th>Quantité</th>
-                <th>Par</th>
-              </tr>
-            </thead>
-            <tbody>
-              {movements.map(m => (
-                <tr key={m.id}>
-                  <td>{new Date(m.date_mouvement).toLocaleString()}</td>
-                  <td><strong>{m.prod_nom}</strong></td>
-                  <td>
-                    <span className={`mouv-badge ${m.type}`}>
-                      {m.type === 'ENTREE' ? '📥 Entrée' : '📤 Sortie'}
-                    </span>
-                  </td>
-                  <td>{m.quantite}</td>
-                  <td>{m.user_nom}</td>
-                </tr>
-              ))}
-              {movements.length === 0 && <tr><td colSpan="5" className="col-center">Aucun mouvement</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <MovementsView produits={produits} />
       )}
 
       {/* ══ FORM VIEW (Gestionnaire Only) ══ */}

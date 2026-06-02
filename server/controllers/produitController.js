@@ -1,4 +1,5 @@
 import db from '../config/db.js';
+import { generateMovementsPDF, generateMovementsExcel } from '../utils/exportUtils.js';
 
 // ─── جلب جميع المنتجات مع الفئة والمورد ───
 export const getProduits = (req, res) => {
@@ -224,18 +225,155 @@ export const getProduitHistory = (req, res) => {
   });
 };
 
-/* ─── جلب تحركات المخزون ─── */
+/* ─── جلب تحركات المخزون مع فلاتر و pagination ─── */
 export const getStockMovements = (req, res) => {
-  const query = `
+  const {
+    produit_id,
+    type,
+    date_from,
+    date_to,
+    page = 1,
+    limit = 50
+  } = req.query;
+
+  let whereClause = 'WHERE 1=1';
+  const params = [];
+
+  if (produit_id) {
+    whereClause += ' AND ms.produit_id = ?';
+    params.push(produit_id);
+  }
+
+  if (type && (type === 'ENTREE' || type === 'SORTIE')) {
+    whereClause += ' AND ms.type = ?';
+    params.push(type);
+  }
+
+  if (date_from) {
+    whereClause += ' AND ms.date_mouvement >= ?';
+    params.push(date_from);
+  }
+
+  if (date_to) {
+    whereClause += ' AND ms.date_mouvement <= ?';
+    params.push(date_to + ' 23:59:59');
+  }
+
+  const countQuery = `SELECT COUNT(*) as total FROM mouvements_stock ms ${whereClause}`;
+  const offset = (Number(page) - 1) * Number(limit);
+  const dataQuery = `
     SELECT ms.*, p.nom as prod_nom, u.nom as user_nom
     FROM mouvements_stock ms
     JOIN produits p ON ms.produit_id = p.id
     JOIN users u ON ms.utilisateur_id = u.id
+    ${whereClause}
     ORDER BY ms.date_mouvement DESC
+    LIMIT ? OFFSET ?
   `;
-  db.query(query, (err, results) => {
-    if (err) return res.status(500).json({ success: false, message: 'Erreur serveur movements' });
-    res.status(200).json({ success: true, data: results });
+  const dataParams = [...params, Number(limit), offset];
+
+  db.query(countQuery, params, (countErr, countResult) => {
+    if (countErr) return res.status(500).json({ success: false, message: 'Erreur serveur' });
+    const total = countResult[0].total;
+
+    db.query(dataQuery, dataParams, (dataErr, results) => {
+      if (dataErr) return res.status(500).json({ success: false, message: 'Erreur serveur' });
+      res.status(200).json({
+        success: true,
+        data: results,
+        pagination: {
+          page: Number(page),
+          limit: Number(limit),
+          total,
+          totalPages: Math.ceil(total / Number(limit))
+        }
+      });
+    });
   });
+};
+
+/* ─── Export PDF des mouvements ─── */
+export const exportMovementsPDF = (req, res) => {
+  try {
+    const { produit_id, type, date_from, date_to } = req.query;
+
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (produit_id) { whereClause += ' AND ms.produit_id = ?'; params.push(produit_id); }
+    if (type && (type === 'ENTREE' || type === 'SORTIE')) { whereClause += ' AND ms.type = ?'; params.push(type); }
+    if (date_from) { whereClause += ' AND ms.date_mouvement >= ?'; params.push(date_from); }
+    if (date_to) { whereClause += ' AND ms.date_mouvement <= ?'; params.push(date_to + ' 23:59:59'); }
+
+    const query = `
+      SELECT ms.*, p.nom as prod_nom, u.nom as user_nom
+      FROM mouvements_stock ms
+      JOIN produits p ON ms.produit_id = p.id
+      JOIN users u ON ms.utilisateur_id = u.id
+      ${whereClause}
+      ORDER BY ms.date_mouvement DESC
+    `;
+
+    db.query(query, params, (err, results) => {
+      if (err) return res.status(500).json({ success: false, message: 'Erreur serveur' });
+
+      try {
+        const doc = generateMovementsPDF(results, { type, date_from, date_to });
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', 'attachment; filename=mouvements_stock.pdf');
+
+        const chunks = [];
+        doc.on('data', chunk => chunks.push(chunk));
+        doc.on('end', () => res.send(Buffer.concat(chunks)));
+      } catch (pdfErr) {
+        console.error('❌ PDF Generation Error:', pdfErr);
+        res.status(500).json({ success: false, message: 'Erreur génération PDF: ' + pdfErr.message });
+      }
+    });
+  } catch (error) {
+    console.error('❌ Export PDF Error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/* ─── Export Excel des mouvements ─── */
+export const exportMovementsExcel = (req, res) => {
+  try {
+    const { produit_id, type, date_from, date_to } = req.query;
+
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (produit_id) { whereClause += ' AND ms.produit_id = ?'; params.push(produit_id); }
+    if (type && (type === 'ENTREE' || type === 'SORTIE')) { whereClause += ' AND ms.type = ?'; params.push(type); }
+    if (date_from) { whereClause += ' AND ms.date_mouvement >= ?'; params.push(date_from); }
+    if (date_to) { whereClause += ' AND ms.date_mouvement <= ?'; params.push(date_to + ' 23:59:59'); }
+
+    const query = `
+      SELECT ms.*, p.nom as prod_nom, u.nom as user_nom
+      FROM mouvements_stock ms
+      JOIN produits p ON ms.produit_id = p.id
+      JOIN users u ON ms.utilisateur_id = u.id
+      ${whereClause}
+      ORDER BY ms.date_mouvement DESC
+    `;
+
+    db.query(query, params, async (err, results) => {
+      if (err) return res.status(500).json({ success: false, message: 'Erreur serveur' });
+
+      try {
+        const buffer = await generateMovementsExcel(results, { type, date_from, date_to });
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename=mouvements_stock.xlsx');
+        res.send(buffer);
+      } catch (excelErr) {
+        console.error('❌ Excel Generation Error:', excelErr);
+        res.status(500).json({ success: false, message: 'Erreur génération Excel: ' + excelErr.message });
+      }
+    });
+  } catch (error) {
+    console.error('❌ Export Excel Error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
 };
 

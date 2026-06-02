@@ -1,11 +1,8 @@
-node_modules/ 
-.env 
-dist/ 
-build/ 
-.env 
-node_modules/ 
-build/ 
-dist/ 
-echo client/node_modules/ 
-server/node_modules/ 
+node_modules/
+.env
+dist/
+build/
+*.log
+client/node_modules/
+server/node_modules/
 client/GestMag/node_modules/ 

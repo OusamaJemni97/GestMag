@@ -8,6 +8,10 @@ dotenv.config();
  * إعداد الاتصال بقاعدة البيانات MySQL
  * يتم جلب الإعدادات من ملف .env لضمان الأمان
  */
+const sslConfig = process.env.DB_SSL === 'REQUIRED'
+  ? { ssl: { rejectUnauthorized: false } }
+  : {};
+
 const pool = mysql.createPool({
   host:              process.env.DB_HOST,
   user:              process.env.DB_USER,
@@ -17,6 +21,7 @@ const pool = mysql.createPool({
   connectionLimit:   10,
   waitForConnections: true,
   queueLimit:        0,
+  ...sslConfig,
 });
 
 // Vérification initiale

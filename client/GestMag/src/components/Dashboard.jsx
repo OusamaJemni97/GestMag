@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BarChart,
@@ -19,6 +19,9 @@ import BonReceptionManagement from './BonReceptionManagement.jsx';
 import ProductTracking from './ProductTracking.jsx';
 import HandoverManagement from './HandoverManagement.jsx';
 import DemandeProduit from './DemandeProduit.jsx';
+import AlertNotificationDropdown from './Alerts/AlertNotificationDropdown.jsx';
+import AlertBanner from './Alerts/AlertBanner.jsx';
+import AlertPanel from './Alerts/AlertPanel.jsx';
 
 /* ─────────────────────────────── helpers ──────────────────────────────── */
 const API = 'http://localhost:5000/api';
@@ -89,6 +92,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true); // Initial loading state
   const [sidebarOpen, setSidebarOpen] = useState(true); // Sidebar state (open/closed)
   const [activeNav, setActiveNav] = useState('Dashboard'); // Active navigation item
+  const [alertCount, setAlertCount] = useState(0); // Unresolved alert count
 
   /* ── Navigation items ── */
   const navItems = [
@@ -101,6 +105,7 @@ const Dashboard = () => {
     { label: 'Remise',      icon: '📤' },
     { label: 'Demande Produit', icon: '📋' },
     { label: 'Utilisateurs', icon: '👥' },
+    { label: 'Alertes', icon: '🔔' },
     { label: 'Calendrier', icon: '📅' },
     { label: 'Paramètres', icon: '⚙️' },
     { label: 'Compte',    icon: '👤' },
@@ -210,6 +215,25 @@ const Dashboard = () => {
     };
   }).filter(d => d.qty > 0 || categories.length <= 5); // Show all if few categories, or only those with stock
 
+  /* ── Socket.IO connection for real-time alerts ── */
+  const socketRef = useRef(null);
+  useEffect(() => {
+    const initSocket = async () => {
+      try {
+        const { connectSocket, getSocket } = await import('../services/socketClient.js');
+        socketRef.current = connectSocket();
+      } catch (e) {
+        console.warn('Socket.IO non disponible:', e.message);
+      }
+    };
+    initSocket();
+    return () => {
+      if (socketRef.current) {
+        import('../services/socketClient.js').then(m => m.disconnectSocket());
+      }
+    };
+  }, []);
+
   /* ─────────────────────── render ─────────────────────── */
   if (loading) {
     return (
@@ -246,6 +270,10 @@ const Dashboard = () => {
               if (item.label === 'Catégories') {
                 return user?.roles?.includes('gestionnaire_magasin') || user?.roles?.includes('administrateur');
               }
+              // Alertes visible seulement pour admin et gestionnaire
+              if (item.label === 'Alertes') {
+                return user?.roles?.includes('administrateur') || user?.roles?.includes('gestionnaire_magasin');
+              }
               // Responsable département ne voit que 'Demande Produit' et 'Compte'
               if (user?.roles?.includes('responsable_departement')) {
                 return ['Demande Produit', 'Compte'].includes(item.label);
@@ -258,8 +286,20 @@ const Dashboard = () => {
                 className={`nav-item ${activeNav === item.label ? 'active' : ''}`}
                 onClick={() => setActiveNav(item.label)}
               >
-                <span className="nav-icon">{item.icon}</span>
-                {sidebarOpen && <span className="nav-label">{item.label}</span>}
+                <span className="nav-icon">
+                  {item.icon}
+                  {item.label === 'Alertes' && alertCount > 0 && (
+                    <span className="nav-alert-count">{alertCount}</span>
+                  )}
+                </span>
+                {sidebarOpen && (
+                  <span className="nav-label">
+                    {item.label}
+                    {item.label === 'Alertes' && alertCount > 0 && (
+                      <span className="nav-alert-count-label">({alertCount})</span>
+                    )}
+                  </span>
+                )}
               </button>
             ))}
         </nav>
@@ -275,6 +315,10 @@ const Dashboard = () => {
           </button>
 
           <div className="topbar-right">
+            <AlertNotificationDropdown
+              onAlertCountChange={setAlertCount}
+              onViewAll={() => setActiveNav('Alertes')}
+            />
             <div className="topbar-user">
               <div className="user-avatar">{user?.nom?.[0]?.toUpperCase() || 'U'}</div>
               <span className="user-name">{user?.nom} {user?.prenom}</span>
@@ -316,9 +360,15 @@ const Dashboard = () => {
           {/* Display ProfilePage on choice (Compte) */}
           {activeNav === 'Compte' && <ProfilePage currentUser={user} />}
 
+          {/* Display AlertPanel on choice */}
+          {activeNav === 'Alertes' && <AlertPanel />}
+
           {/* Display general Dashboard stats */}
           {activeNav === 'Dashboard' && (
             <>
+              {/* ── Alert Banner ── */}
+              <AlertBanner onViewAlerts={() => setActiveNav('Alertes')} />
+
               {/* ── Stat cards row ── */}
               <div className="stat-cards">
             <div className="stat-card">

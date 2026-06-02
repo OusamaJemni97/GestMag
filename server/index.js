@@ -1,4 +1,5 @@
 import express  from 'express';
+import http     from 'http';
 import dotenv   from 'dotenv';
 import cors     from 'cors';
 import './config/db.js';  // استيراد وإعداد الاتصال بقاعدة البيانات مباشرة
@@ -10,7 +11,10 @@ import categorieRoutes from './routes/categorieRoutes.js';
 import fournisseurRoutes from './routes/fournisseurRoutes.js';
 import bonReceptionRoutes from './routes/bonReceptionRoutes.js';
 import trackingRoutes from './routes/trackingRoutes.js';
+import alertRoutes from './routes/alertRoutes.js';
 import { authentificationToken } from './middleware/authToken.js';
+import { initSocket } from './services/socketService.js';
+import { startCronJobs } from './services/cronService.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -21,6 +25,7 @@ const __dirname = path.dirname(__filename);
 dotenv.config();
 
 const app = express();
+const server = http.createServer(app);
 
 // استخدام CORS للسماح بالطلبات من مصادر مختلفة (مثل واجهة المستخدم)
 app.use(cors());
@@ -62,11 +67,18 @@ app.use('/api/tracking', trackingRoutes);
 import demandeRoutes from './routes/demandeRoutes.js';
 app.use('/api/demandes', authentificationToken, demandeRoutes);
 
+// مسارات التنبيهات (Alertes) — محمية بكلمة مرور (Token)
+app.use('/api/alertes', authentificationToken, alertRoutes);
+
 // مسار افتراضي للتأكد من أن الخادم يعمل
 app.get('/', (req, res) => res.send('🚀 API Running'));
 
+// تهيئة Socket.IO وبدء الخدمات المجدولة
+const io = initSocket(server);
+startCronJobs();
+
 // بدء تشغيل الخادم على المنفذ المحدد
 const PORT = process.env.PORT;
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`✅ Server running on port ${PORT}`);
 });

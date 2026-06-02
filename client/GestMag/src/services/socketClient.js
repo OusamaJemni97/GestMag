@@ -1,0 +1,35 @@
+import { io } from 'socket.io-client';
+
+let socket = null;
+
+export const connectSocket = () => {
+  if (socket?.connected) return socket;
+
+  socket = io('http://localhost:5000', {
+    transports: ['websocket', 'polling'],
+  });
+
+  socket.on('connect', () => {
+    console.log('🔌 Socket.IO connecté');
+    socket.emit('join_alerts');
+  });
+
+  socket.on('disconnect', () => {
+    console.log('🔌 Socket.IO déconnecté');
+  });
+
+  socket.on('connect_error', (err) => {
+    console.warn('⚠️ Socket.IO erreur de connexion:', err.message);
+  });
+
+  return socket;
+};
+
+export const disconnectSocket = () => {
+  if (socket) {
+    socket.disconnect();
+    socket = null;
+  }
+};
+
+export const getSocket = () => socket;

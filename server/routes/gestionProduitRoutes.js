@@ -8,6 +8,8 @@ import {
   getFournisseurs,
   getProduitHistory,
   getStockMovements,
+  exportMovementsPDF,
+  exportMovementsExcel,
 } from '../controllers/produitController.js';
 import { getCategories } from '../controllers/categorieController.js';
 import { authorize } from '../middleware/roleMiddleware.js';
@@ -45,7 +47,35 @@ gestionProduitRoutes.get(
   getProduits
 );
 
-// GET /api/gestionProduits/:id
+// GET /api/gestionProduits/history — admin only
+gestionProduitRoutes.get(
+  '/history',
+  authorize('administrateur'),
+  getProduitHistory
+);
+
+// GET /api/gestionProduits/movements — admin + gestionnaire
+gestionProduitRoutes.get(
+  '/movements',
+  authorize('administrateur', 'gestionnaire_magasin'),
+  getStockMovements
+);
+
+// GET /api/gestionProduits/movements/export/pdf — admin + gestionnaire
+gestionProduitRoutes.get(
+  '/movements/export/pdf',
+  authorize('administrateur', 'gestionnaire_magasin'),
+  exportMovementsPDF
+);
+
+// GET /api/gestionProduits/movements/export/excel — admin + gestionnaire
+gestionProduitRoutes.get(
+  '/movements/export/excel',
+  authorize('administrateur', 'gestionnaire_magasin'),
+  exportMovementsExcel
+);
+
+// GET /api/gestionProduits/:id — admin + gestionnaire (gardé en dernier pour éviter les conflits)
 gestionProduitRoutes.get(
   '/:id',
   authorize('administrateur', 'gestionnaire_magasin'),
@@ -73,20 +103,6 @@ gestionProduitRoutes.delete(
   '/delete/:id',
   authorize('gestionnaire_magasin'),
   deleteProduit
-);
-
-// GET /api/gestionProduits/history — admin only
-gestionProduitRoutes.get(
-  '/history',
-  authorize('administrateur'),
-  getProduitHistory
-);
-
-// GET /api/gestionProduits/movements — admin + gestionnaire
-gestionProduitRoutes.get(
-  '/movements',
-  authorize('administrateur', 'gestionnaire_magasin'),
-  getStockMovements
 );
 
 export default gestionProduitRoutes;
