@@ -1,5 +1,6 @@
 import cron from 'node-cron';
 import { checkLowStock, sendAlertEmail } from './alertService.js';
+import { emitLowStockAlert } from './socketService.js';
 
 let lastLowStockCount = 0;
 
@@ -13,6 +14,8 @@ export const startCronJobs = () => {
 
       if (lowStockProducts.length > 0) {
         console.log(`⚠️ [Cron] ${lowStockProducts.length} produit(s) sous le seuil minimum`);
+
+        emitLowStockAlert(lowStockProducts);
 
         // Envoyer email seulement si le nombre a changé (évite spam)
         if (lowStockProducts.length !== lastLowStockCount) {

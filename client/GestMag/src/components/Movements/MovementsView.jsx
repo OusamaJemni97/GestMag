@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import MovementsFilters from './MovementsFilters.jsx';
 import MovementsExportButtons from './MovementsExportButtons.jsx';
+import { getSocket } from '../../services/socketClient.js';
 
 const API = 'http://localhost:5000/api/gestionProduits';
 
@@ -56,6 +57,19 @@ const MovementsView = ({ produits }) => {
 
   useEffect(() => {
     fetchMovements();
+  }, [fetchMovements]);
+
+  /* ── real-time updates via Socket.IO ── */
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+    const onUpdate = () => { fetchMovements(); };
+    socket.on('movement_created', onUpdate);
+    socket.on('stock_updated', onUpdate);
+    return () => {
+      socket.off('movement_created', onUpdate);
+      socket.off('stock_updated', onUpdate);
+    };
   }, [fetchMovements]);
 
   const handleFilterChange = (newFilters) => {

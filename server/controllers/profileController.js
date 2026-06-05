@@ -1,4 +1,5 @@
 import db from '../config/db.js';
+import { createNotification } from '../services/notificationService.js';
 
 // ─── طلب تعديل المعلومات الشخصية من طرف المستخدم ───
 // يقوم المستخدم بإرسال بياناته الجديدة (الاسم، اللقب، الإيميل) دون تطبيقها مباشرة
@@ -40,6 +41,8 @@ export const requestProfileUpdate = (req, res) => {
             console.error('❌ Erreur création demande:', err);
             return res.status(500).json({ success: false, message: 'Erreur lors de la soumission.' });
           }
+
+          createNotification('profil_demande', 'Demande de modification de profil soumise', { type: 'profil', id: result.insertId });
 
           res.status(201).json({
             success: true,

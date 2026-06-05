@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BarChart,
@@ -13,6 +13,7 @@ import '../styles/Dashboard.css';
 import UsersManagement from './UsersManagement.jsx';
 import ProduitsManagement from './ProduitsManagement.jsx';
 import ProfilePage from './ProfilePage.jsx';
+
 import CategoriesManagement from './CategoriesManagement.jsx';
 import FournisseursManagement from './FournisseursManagement.jsx';
 import BonReceptionManagement from './BonReceptionManagement.jsx';
@@ -22,6 +23,9 @@ import DemandeProduit from './DemandeProduit.jsx';
 import AlertNotificationDropdown from './Alerts/AlertNotificationDropdown.jsx';
 import AlertBanner from './Alerts/AlertBanner.jsx';
 import AlertPanel from './Alerts/AlertPanel.jsx';
+import AIChat from './AIChat.jsx';
+import NotificationBell from './Notifications/NotificationBell.jsx';
+import NotificationPanel from './Notifications/NotificationPanel.jsx';
 
 /* ─────────────────────────────── helpers ──────────────────────────────── */
 const API = 'http://localhost:5000/api';
@@ -106,6 +110,7 @@ const Dashboard = () => {
     { label: 'Demande Produit', icon: '📋' },
     { label: 'Utilisateurs', icon: '👥' },
     { label: 'Alertes', icon: '🔔' },
+    { label: 'الإشعارات', icon: '🔔' },
     { label: 'Calendrier', icon: '📅' },
     { label: 'Paramètres', icon: '⚙️' },
     { label: 'Compte',    icon: '👤' },
@@ -122,57 +127,69 @@ const Dashboard = () => {
     { month: 'Juil', a: 90, b: 40 },
   ];
 
-  /* ────────────────── Data fetching on load ────────────────── */
-  useEffect(() => {
-    // Verify active token before allowing access
+  /* ────────────────── Data fetching ────────────────── */
+  const loadDashboard = useCallback(async (showLoading = true) => {
     const token = localStorage.getItem('accessToken');
     if (!token) { navigate('/login'); return; }
 
-    const load = async () => {
-      try {
-        /* 1. Fetch current user profile */
-        const meData = await authFetch(`${API}/auth/me`, token);
-        setUser(meData.user);
+    try {
+      if (showLoading) setLoading(true);
+      const meData = await authFetch(`${API}/auth/me`, token);
+      setUser(meData.user);
 
-        /* 2. Fetch all products */
-        const prodData = await authFetch(`${API}/gestionProduits/produits`, token);
-        const list = prodData.data || [];
-        setProduits(list);
+      const prodData = await authFetch(`${API}/gestionProduits/produits`, token);
+      const list = prodData.data || [];
+      setProduits(list);
 
-        /* 3. Fetch users and calculate stats (Admins only) */
-        let users = [];
-        let active = 0;
-        if (meData.user?.roles?.includes('administrateur')) {
-          try {
-            const userData = await authFetch(`${API}/gestionUsers/users`, token);
-            users = userData.data || [];
-            active = users.filter(u => u.statut === 'ACTIF').length;
-          } catch (e) {
-            console.warn('Could not fetch users for dashboard:', e);
-          }
+      let users = [];
+      let active = 0;
+      if (meData.user?.roles?.includes('administrateur')) {
+        try {
+          const userData = await authFetch(`${API}/gestionUsers/users`, token);
+          users = userData.data || [];
+          active = users.filter(u => u.statut === 'ACTIF').length;
+        } catch (e) {
+          console.warn('Could not fetch users for dashboard:', e);
         }
+      }
 
-        /* 4. Fetch categories */
-        const catData = await authFetch(`${API}/categories`, token);
-        const cats = catData.data || [];
-        setCategories(cats);
+      const catData = await authFetch(`${API}/categories`, token);
+      const cats = catData.data || [];
+      setCategories(cats);
 
-        // Update state with stats
-        setStats({
-          totalProduits: list.length,
-          totalUsers: users.length,
-          activeUsers: active,
-          totalCategories: cats.length,
-        });
+      setStats({
+        totalProduits: list.length,
+        totalUsers: users.length,
+        activeUsers: active,
+        totalCategories: cats.length,
+      });
+    } catch (e) {
+      console.error('Dashboard load error:', e);
+    } finally {
+      if (showLoading) setLoading(false);
+    }
+  }, [navigate]);
+
+  /* Initial load */
+  useEffect(() => { loadDashboard(true); }, [loadDashboard]);
+
+  /* ── real-time updates via Socket.IO ── */
+  useEffect(() => {
+    const initSocket = async () => {
+      try {
+        const { getSocket, connectSocket } = await import('../services/socketClient.js');
+        const socket = connectSocket();
+
+        socket.on('stock_updated', () => { loadDashboard(false); });
+        socket.on('movement_created', () => { loadDashboard(false); });
+        socket.on('demande_updated', () => { loadDashboard(false); });
+        socket.on('new_low_stock_alert', () => { loadDashboard(false); });
       } catch (e) {
-        console.error('Dashboard load error:', e);
-      } finally {
-        setLoading(false); // Stop loading screen
+        console.warn('Socket.IO non disponible:', e.message);
       }
     };
-
-    load();
-  }, [navigate]);
+    initSocket();
+  }, [loadDashboard]);
 
   // Logout and clear tokens
   const handleLogout = () => {
@@ -215,25 +232,6 @@ const Dashboard = () => {
     };
   }).filter(d => d.qty > 0 || categories.length <= 5); // Show all if few categories, or only those with stock
 
-  /* ── Socket.IO connection for real-time alerts ── */
-  const socketRef = useRef(null);
-  useEffect(() => {
-    const initSocket = async () => {
-      try {
-        const { connectSocket, getSocket } = await import('../services/socketClient.js');
-        socketRef.current = connectSocket();
-      } catch (e) {
-        console.warn('Socket.IO non disponible:', e.message);
-      }
-    };
-    initSocket();
-    return () => {
-      if (socketRef.current) {
-        import('../services/socketClient.js').then(m => m.disconnectSocket());
-      }
-    };
-  }, []);
-
   /* ─────────────────────── render ─────────────────────── */
   if (loading) {
     return (
@@ -274,9 +272,9 @@ const Dashboard = () => {
               if (item.label === 'Alertes') {
                 return user?.roles?.includes('administrateur') || user?.roles?.includes('gestionnaire_magasin');
               }
-              // Responsable département ne voit que 'Demande Produit' et 'Compte'
+              // Responsable département ne voit que 'Demande Produit', 'الإشعارات' et 'Compte'
               if (user?.roles?.includes('responsable_departement')) {
-                return ['Demande Produit', 'Compte'].includes(item.label);
+                return ['Demande Produit', 'الإشعارات', 'Compte'].includes(item.label);
               }
               return true;
             })
@@ -319,6 +317,7 @@ const Dashboard = () => {
               onAlertCountChange={setAlertCount}
               onViewAll={() => setActiveNav('Alertes')}
             />
+            <NotificationBell />
             <div className="topbar-user">
               <div className="user-avatar">{user?.nom?.[0]?.toUpperCase() || 'U'}</div>
               <span className="user-name">{user?.nom} {user?.prenom}</span>
@@ -363,7 +362,8 @@ const Dashboard = () => {
           {/* Display AlertPanel on choice */}
           {activeNav === 'Alertes' && <AlertPanel />}
 
-          {/* Display general Dashboard stats */}
+          {activeNav === 'الإشعارات' && <NotificationPanel />}
+
           {activeNav === 'Dashboard' && (
             <>
               {/* ── Alert Banner ── */}
@@ -484,6 +484,9 @@ const Dashboard = () => {
           )}
         </div>
       </div>
+
+      {/* ══════════════ AI CHAT FLOATING WIDGET ══════════════ */}
+      <AIChat />
     </div>
   );
 };

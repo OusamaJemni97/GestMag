@@ -1,4 +1,6 @@
 import db from '../config/db.js';
+import { emitStockUpdated, emitMovementCreated } from '../services/socketService.js';
+import { createNotification } from '../services/notificationService.js';
 
 class BonReceptionController {
   /**
@@ -55,6 +57,15 @@ class BonReceptionController {
       }
 
       await promiseDb.commit();
+
+      for (const item of items) {
+        const { produit_id, quantite } = item;
+        emitStockUpdated(produit_id, quantite);
+        emitMovementCreated({ produit_id, type: 'ENTREE', quantite, utilisateur_id, date_mouvement: new Date() });
+      }
+
+      createNotification('stock_entre', `BR "${num_br}" : ${items.length} produit(s) reçu(s)`, { type: 'br', id: brId });
+
       res.status(201).json({ success: true, message: 'Bon de réception enregistré avec succès', br_id: brId });
 
     } catch (error) {

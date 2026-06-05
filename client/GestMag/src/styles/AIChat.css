@@ -1,0 +1,475 @@
+/* ─────────────────────────────────────────────────────────────────
+   AI Chat  –  GestMag
+   Floating chat widget
+───────────────────────────────────────────────────────────────── */
+
+/* ══ FAB button ══ */
+.aichat-fab {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #6d28d9);
+  color: #fff;
+  font-size: 26px;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(124, 58, 237, .45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  transition: all .25s cubic-bezier(.4,0,.2,1);
+}
+
+.aichat-fab:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 28px rgba(124, 58, 237, .55);
+}
+
+.aichat-fab-open {
+  background: #ef4444;
+  box-shadow: 0 4px 20px rgba(239, 68, 68, .4);
+}
+
+.aichat-fab-open:hover {
+  background: #dc2626;
+}
+
+.aichat-fab-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border: 2px solid #fff;
+}
+
+/* ══ Chat window ══ */
+.aichat-window {
+  position: fixed;
+  bottom: 92px;
+  right: 24px;
+  width: 380px;
+  height: 560px;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.18);
+  display: flex;
+  flex-direction: column;
+  z-index: 998;
+  overflow: hidden;
+  animation: aichat-slideUp .3s cubic-bezier(.4,0,.2,1);
+}
+
+@keyframes aichat-slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ══ Header ══ */
+.aichat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  background: linear-gradient(135deg, #7c3aed, #6d28d9);
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.aichat-header-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aichat-avatar {
+  font-size: 28px;
+}
+
+.aichat-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.aichat-subtitle {
+  font-size: 11px;
+  opacity: .8;
+  margin-top: 1px;
+}
+
+.aichat-clear-btn {
+  background: rgba(255,255,255,.15);
+  border: none;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .2s;
+}
+
+.aichat-clear-btn:hover {
+  background: rgba(255,255,255,.25);
+}
+
+/* ══ Body ══ */
+.aichat-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 14px 0;
+  background: #f5f5fa;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aichat-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.aichat-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.aichat-body::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+/* ══ Messages ══ */
+.aichat-msg {
+  display: flex;
+  gap: 8px;
+  max-width: 88%;
+  animation: aichat-msgIn .25s ease;
+}
+
+@keyframes aichat-msgIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.aichat-msg-user {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.aichat-msg-ai {
+  align-self: flex-start;
+}
+
+.aichat-msg-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ede9fe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.aichat-msg-avatar-user {
+  background: #dbeafe;
+}
+
+.aichat-msg-bubble {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.aichat-msg-user .aichat-msg-bubble {
+  background: #7c3aed;
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.aichat-msg-ai .aichat-msg-bubble {
+  background: #fff;
+  color: #1f2937;
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+
+.aichat-msg-text {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* ══ Typing indicator ══ */
+.aichat-typing {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 0;
+}
+
+.aichat-typing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a78bfa;
+  animation: aichat-bounce 1.2s infinite;
+}
+
+.aichat-typing-dot:nth-child(2) { animation-delay: .2s; }
+.aichat-typing-dot:nth-child(3) { animation-delay: .4s; }
+
+@keyframes aichat-bounce {
+  0%, 80%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-6px); }
+}
+
+/* ══ Suggested questions ══ */
+.aichat-suggestions {
+  padding: 8px 14px;
+  background: #f5f5fa;
+  flex-shrink: 0;
+}
+
+.aichat-suggestions-title {
+  font-size: 11px;
+  color: #6b7280;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.aichat-suggestions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+}
+
+.aichat-suggestion-btn {
+  padding: 5px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 16px;
+  background: #fff;
+  color: #4b5563;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+}
+
+.aichat-suggestion-btn:hover {
+  background: #7c3aed;
+  color: #fff;
+  border-color: #7c3aed;
+}
+
+@media (prefers-color-scheme: dark) {
+  .aichat-suggestions {
+    background: #111827;
+  }
+  .aichat-suggestions-title {
+    color: #9ca3af;
+  }
+  .aichat-suggestion-btn {
+    background: #1f2937;
+    border-color: #374151;
+    color: #d1d5db;
+  }
+  .aichat-suggestion-btn:hover {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    color: #fff;
+  }
+}
+
+/* ══ Footer ══ */
+.aichat-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  background: #fff;
+  border-top: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.aichat-input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  background: #f9fafb;
+  transition: border-color .2s;
+}
+
+.aichat-input:focus {
+  border-color: #7c3aed;
+  background: #fff;
+}
+
+.aichat-input:disabled {
+  opacity: .6;
+}
+
+.aichat-send-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #7c3aed;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .2s;
+  flex-shrink: 0;
+}
+
+.aichat-send-btn:hover:not(:disabled) {
+  background: #6d28d9;
+  transform: scale(1.05);
+}
+
+.aichat-send-btn:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+/* ══ Table in messages ══ */
+.aichat-table-wrap {
+  margin-top: 8px;
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+}
+
+.aichat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.aichat-table th {
+  background: #7c3aed;
+  color: #fff;
+  padding: 6px 8px;
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.aichat-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #e5e7eb;
+  color: #374151;
+}
+
+.aichat-table tr:last-child td {
+  border-bottom: none;
+}
+
+.aichat-table tr:nth-child(even) td {
+  background: #f9fafb;
+}
+
+.aichat-msg-user .aichat-table th {
+  background: rgba(255,255,255,.2);
+}
+
+.aichat-msg-user .aichat-table td {
+  border-bottom-color: rgba(255,255,255,.15);
+  color: #fff;
+}
+
+.aichat-msg-user .aichat-table tr:nth-child(even) td {
+  background: rgba(255,255,255,.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  .aichat-table-wrap {
+    border-color: #374151;
+  }
+
+  .aichat-table td {
+    border-bottom-color: #374151;
+    color: #e5e7eb;
+  }
+
+  .aichat-table tr:nth-child(even) td {
+    background: #1f2937;
+  }
+}
+
+/* ══ Dark mode support ══ */
+@media (prefers-color-scheme: dark) {
+  .aichat-window {
+    background: #1f2937;
+    box-shadow: 0 8px 40px rgba(0,0,0,.4);
+  }
+
+  .aichat-body {
+    background: #111827;
+  }
+
+  .aichat-msg-ai .aichat-msg-bubble {
+    background: #1f2937;
+    color: #e5e7eb;
+  }
+
+  .aichat-footer {
+    background: #1f2937;
+    border-top-color: #374151;
+  }
+
+  .aichat-input {
+    background: #374151;
+    border-color: #4b5563;
+    color: #e5e7eb;
+  }
+
+  .aichat-input:focus {
+    border-color: #7c3aed;
+    background: #374151;
+  }
+
+  .aichat-msg-avatar {
+    background: #374151;
+  }
+
+  .aichat-msg-avatar-user {
+    background: #1e3a5f;
+  }
+}

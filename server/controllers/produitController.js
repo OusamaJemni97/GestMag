@@ -1,5 +1,6 @@
 import db from '../config/db.js';
 import { generateMovementsPDF, generateMovementsExcel } from '../utils/exportUtils.js';
+import { createNotification } from '../services/notificationService.js';
 
 // ─── جلب جميع المنتجات مع الفئة والمورد ───
 export const getProduits = (req, res) => {
@@ -101,6 +102,8 @@ export const createProduit = (req, res) => {
         const details = JSON.stringify({ nom, code, action: 'Simplification modèle' });
         db.query(historyQuery, [result.insertId, 'CREATION', req.user.id, details]);
 
+        createNotification('produit_cree', `Produit "${nom}" créé`, { type: 'produit', id: result.insertId });
+
         res.status(201).json({
           success: true,
           message: 'Produit ajouté avec succès',
@@ -141,6 +144,8 @@ export const updateProduit = (req, res) => {
         const details = JSON.stringify({ nom, action: 'Modification simplifiée' });
         db.query(historyQuery, [id, 'MODIFICATION', req.user.id, details]);
 
+        createNotification('produit_modifie', `Produit "${nom}" modifié`, { type: 'produit', id });
+
         res.status(200).json({ success: true, message: 'Produit mis à jour avec succès' });
       }
     );
@@ -165,17 +170,19 @@ export const deleteProduit = (req, res) => {
     // هل تم استخدامه مسبقاً؟
     const isLinked = results[0].total > 0;
 
-    if (isLinked) {
-      // Soft delete: المنتج مرتبط ببيانات أخرى لذا نكتفي بتصفير الكمية لجعلها غير فعالة
-      db.query('UPDATE produits SET quantite = 0 WHERE id = ?', [id], (err) => {
-        if (err)
-          return res.status(500).json({ success: false, message: 'Erreur serveur' });
+      if (isLinked) {
+        // Soft delete: المنتج مرتبط ببيانات أخرى لذا نكتفي بتصفير الكمية لجعلها غير فعالة
+        db.query('UPDATE produits SET quantite = 0 WHERE id = ?', [id], (err) => {
+          if (err)
+            return res.status(500).json({ success: false, message: 'Erreur serveur' });
 
-        return res.status(200).json({
-          success: true,
-          message: 'Produit désactivé (lié à des mouvements ou demandes)',
+          createNotification('produit_supprime', `Produit désactivé (id: ${id})`, { type: 'produit', id });
+
+          return res.status(200).json({
+            success: true,
+            message: 'Produit désactivé (lié à des mouvements ou demandes)',
+          });
         });
-      });
     } else {
       // Hard delete: المنتج غير مرتبط ويمكن حذفه بشكل نهائي من قاعدة البيانات
       db.query('DELETE FROM produits WHERE id = ?', [id], (err, result) => {
@@ -189,6 +196,8 @@ export const deleteProduit = (req, res) => {
         // سجل العملية في التاريخ
         const historyQuery = 'INSERT INTO produit_historique (produit_id, action, utilisateur_id, details) VALUES (?, ?, ?, ?)';
         db.query(historyQuery, [id, 'SUPPRESSION', req.user.id, 'Produit supprimé']);
+
+        createNotification('produit_supprime', `Produit supprimé (id: ${id})`, { type: 'produit', id });
 
         res.status(200).json({ success: true, message: 'Produit supprimé avec succès' });
       });

@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import '../styles/ProduitsManagement.css';
 import MovementsView from './Movements/MovementsView.jsx';
+import { getSocket } from '../services/socketClient.js';
  
 const API            = 'http://localhost:5000/api/gestionProduits';
 const API_CATEGORIES = `${API}/categories`;
@@ -135,9 +136,25 @@ const ProduitsManagement = () => {
   useEffect(() => { 
     fetchProduits(); 
     fetchMeta(); 
-    if (activeTab === 'history') fetchHistory();
     if (activeTab === 'movements' || activeTab === 'list' ) fetchMovements();
   }, [fetchProduits, fetchMeta, fetchHistory, fetchMovements, activeTab]);
+
+  /* ── real-time updates via Socket.IO ── */
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const onStockUpdated = () => { fetchProduits(); };
+    const onMovementCreated = () => { fetchMovements(); };
+
+    socket.on('stock_updated', onStockUpdated);
+    socket.on('movement_created', onMovementCreated);
+
+    return () => {
+      socket.off('stock_updated', onStockUpdated);
+      socket.off('movement_created', onMovementCreated);
+    };
+  }, [fetchProduits, fetchMovements]);
  
   /* ─────────────── modal (gestionnaire only) ─────────────── */
   const openModal = (prod = null) => {

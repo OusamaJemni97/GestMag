@@ -1,4 +1,5 @@
 import db from '../config/db.js';
+import { createNotification } from '../services/notificationService.js';
 
 export const getAlerts = (req, res) => {
   const { resolved, page = 1, limit = 50 } = req.query;
@@ -75,6 +76,8 @@ export const resolveAlert = (req, res) => {
       if (err) return res.status(500).json({ message: 'Erreur mise à jour', error: err.message });
       if (result.affectedRows === 0) return res.status(404).json({ message: 'Alerte non trouvée' });
 
+      createNotification('alerte_resolue', `Alerte (id: ${id}) résolue`, { type: 'alerte', id });
+
       res.json({ success: true, message: 'Alerte résolue' });
     }
   );
@@ -86,6 +89,7 @@ export const resolveAllAlerts = (req, res) => {
     [req.user.id],
     (err, result) => {
       if (err) return res.status(500).json({ message: 'Erreur', error: err.message });
+      createNotification('alerte_resolue', `${result.affectedRows} alerte(s) résolue(s)`);
       res.json({ success: true, message: `${result.affectedRows} alerte(s) résolue(s)` });
     }
   );

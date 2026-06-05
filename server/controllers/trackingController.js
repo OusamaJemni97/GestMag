@@ -1,6 +1,7 @@
 import db from '../config/db.js';
 import { v4 as uuidv4 } from 'uuid';
 import { signData, verifySignature, generateInternalQR, generateFinalQR } from '../services/qrService.js';
+import { createNotification } from '../services/notificationService.js';
 
 // ─── Create Product Units ───
 export const createProductUnits = (req, res) => {
@@ -23,6 +24,8 @@ export const createProductUnits = (req, res) => {
             console.error('❌ Error createProductUnits:', err);
             return res.status(500).json({ success: false, message: 'Server error' });
         }
+
+        createNotification('unites_creees', `${quantity} unité(s) créée(s) pour produit (id: ${product_id})`, { type: 'produit', id: product_id });
 
         res.status(201).json({
             success: true,
@@ -66,6 +69,7 @@ export const processScan = (req, res) => {
                 // Log the movement
                 const logQuery = 'INSERT INTO tracking_logs (unit_id, status, location, scanned_by) VALUES (?, ?, ?, ?)';
                 db.query(logQuery, [unit.id, nextStatus, location, req.user.id], (err) => {
+                    createNotification('unite_scannee', `Unité scannée → ${nextStatus}`, { type: 'unite', id: unit.id });
                     res.status(200).json({
                         success: true,
                         message: `Status updated to ${nextStatus}`,
@@ -110,27 +114,6 @@ export const generateHandoverQR = async (req, res) => {
 
         const details = demandeRows[0];
         const quantite = details.quantite || 1;
-
-        // Vérification du stock
-        if (details.stock_quantite < quantite) {
-            await conn.rollback();
-            return res.status(400).json({
-                success: false,
-                message: `Stock insuffisant : ${details.stock_quantite} disponible(s), ${quantite} demandé(s)`,
-            });
-        }
-
-        // Déduction du stock
-        await conn.query(
-            'UPDATE produits SET quantite = quantite - ? WHERE id = ? AND quantite >= ?',
-            [quantite, produit_id, quantite]
-        );
-
-        // Enregistrement du mouvement de sortie
-        await conn.query(
-            'INSERT INTO mouvements_stock (produit_id, type, quantite, utilisateur_id) VALUES (?, ?, ?, ?)',
-            [produit_id, 'SORTIE', quantite, req.user.id]
-        );
 
         // Génération des unités QR
         const now = new Date().toISOString();
@@ -179,6 +162,8 @@ export const generateHandoverQR = async (req, res) => {
         }
 
         await conn.commit();
+
+        createNotification('qr_genere', `${quantite} QR généré(s) pour demande (id: ${demande_id})`, { type: 'demande', id: demande_id });
 
         res.status(200).json({
             success: true,

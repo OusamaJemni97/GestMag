@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import '../styles/BonReceptionManagement.css';
+import { getSocket } from '../services/socketClient.js';
 
 const API = 'http://localhost:5000/api';
 
@@ -53,6 +54,19 @@ const BonReceptionManagement = () => {
   useEffect(() => {
     fetchBrs();
     fetchMeta();
+  }, [fetchBrs, fetchMeta]);
+
+  /* ── real-time updates via Socket.IO ── */
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+    const onUpdate = () => { fetchBrs(); fetchMeta(); };
+    socket.on('stock_updated', onUpdate);
+    socket.on('movement_created', onUpdate);
+    return () => {
+      socket.off('stock_updated', onUpdate);
+      socket.off('movement_created', onUpdate);
+    };
   }, [fetchBrs, fetchMeta]);
 
   const handleAddItem = () => {

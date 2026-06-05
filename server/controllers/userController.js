@@ -4,6 +4,7 @@ const router = express.Router();
 import db from '../config/db.js';
 import crypto from 'crypto';
 import transporter from '../config/mailer.js';
+import { createNotification } from '../services/notificationService.js';
 
 // ─── جلب جميع المستخدمين مع أدوارهم ───
 export const getUsers = (req, res) => {
@@ -142,6 +143,8 @@ export const createUser = (req, res) => {
           console.error("Erreur envoi email d'accès:", mailError);
         }
 
+        createNotification('utilisateur_cree', `Utilisateur "${prenom} ${nom}" créé`, { type: 'utilisateur', id: userId });
+
         // الرد بنجاح العملية
         res.status(201).json({
           success: true,
@@ -171,6 +174,8 @@ export const updateUserStatus = (req, res) => {
     if (result.affectedRows === 0)
       return res.status(404).json({ success: false, message: 'Utilisateur non trouvé' });
 
+    createNotification('utilisateur_modifie', `Utilisateur (id: ${id}) : statut → ${statut}`, { type: 'utilisateur', id });
+
     res.status(200).json({ success: true, message: `Statut mis à jour : ${statut}` });
   });
 };
@@ -196,9 +201,11 @@ export const updateUser = (req, res) => {
     if (role_id) {
       db.query('UPDATE user_roles SET role_id = ? WHERE user_id = ?', [role_id, id], (roleErr) => {
         if (roleErr) console.warn('Erreur mise à jour rôle:', roleErr);
+        createNotification('utilisateur_modifie', `Utilisateur (id: ${id}) modifié`, { type: 'utilisateur', id });
         res.status(200).json({ success: true, message: 'Utilisateur mis à jour avec succès' });
       });
     } else {
+      createNotification('utilisateur_modifie', `Utilisateur (id: ${id}) modifié`, { type: 'utilisateur', id });
       res.status(200).json({ success: true, message: 'Utilisateur mis à jour avec succès' });
     }
   });
@@ -290,6 +297,8 @@ export const approveProfileUpdate = (req, res) => {
       // 3. تحديث حالة الطلب إلى APPROUVE
       db.query("UPDATE profile_update_requests SET statut = 'APPROUVE' WHERE id = ?", [id], (statusErr) => {
         if (statusErr) console.warn('Erreur update status request:', statusErr);
+
+        createNotification('profil_approuve', `Demande de profil approuvée (id: ${id})`, { type: 'profil', id });
         
         res.status(200).json({ success: true, message: 'Demande approuvée et profil mis à jour.' });
       });
@@ -309,6 +318,8 @@ export const rejectProfileUpdate = (req, res) => {
     
     if (result.affectedRows === 0)
       return res.status(404).json({ success: false, message: 'Demande introuvable.' });
+
+    createNotification('profil_rejete', `Demande de profil rejetée (id: ${id})`, { type: 'profil', id });
 
     res.status(200).json({ success: true, message: 'Demande rejetée.' });
   });

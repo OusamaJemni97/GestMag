@@ -1,4 +1,5 @@
 import db from '../config/db.js';
+import { createNotification } from '../services/notificationService.js';
 
 /**
  * Get all suppliers
@@ -47,6 +48,8 @@ export const createFournisseur = (req, res) => {
                 console.error('❌ Erreur createFournisseur:', err);
                 return res.status(500).json({ success: false, message: 'Erreur serveur' });
             }
+            createNotification('fournisseur_cree', `Fournisseur "${nom.trim()}" créé`, { type: 'fournisseur', id: result.insertId });
+
             res.status(201).json({
                 success: true,
                 message: 'Fournisseur ajouté avec succès',
@@ -82,6 +85,8 @@ export const updateFournisseur = (req, res) => {
             }
             if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Fournisseur introuvable' });
 
+            createNotification('fournisseur_modifie', `Fournisseur "${nom.trim()}" modifié`, { type: 'fournisseur', id });
+
             res.status(200).json({ success: true, message: 'Fournisseur mis à jour avec succès' });
         });
     });
@@ -100,6 +105,8 @@ export const deleteFournisseur = (req, res) => {
             return res.status(500).json({ success: false, message: 'Erreur serveur' });
         }
         if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Fournisseur introuvable' });
+
+        createNotification('fournisseur_supprime', `Fournisseur supprimé (id: ${id})`, { type: 'fournisseur', id });
 
         res.status(200).json({ success: true, message: 'Fournisseur supprimé avec succès' });
     });

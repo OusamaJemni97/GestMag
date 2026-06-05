@@ -12,6 +12,8 @@ export const connectSocket = () => {
   socket.on('connect', () => {
     console.log('🔌 Socket.IO connecté');
     socket.emit('join_alerts');
+    socket.emit('join_updates');
+    socket.emit('join_notifications');
   });
 
   socket.on('disconnect', () => {

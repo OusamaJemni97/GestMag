@@ -1,4 +1,5 @@
 import db from '../config/db.js';
+import { createNotification } from '../services/notificationService.js';
 
 /**
  * جلب جميع الفئات
@@ -38,6 +39,8 @@ export const createCategorie = (req, res) => {
                 console.error('❌ Erreur createCategorie:', err);
                 return res.status(500).json({ success: false, message: 'Erreur serveur' });
             }
+            createNotification('categorie_creee', `Catégorie "${nom.trim()}" créée`, { type: 'categorie', id: result.insertId });
+
             res.status(201).json({
                 success: true,
                 message: 'Catégorie ajoutée avec succès',
@@ -76,6 +79,8 @@ export const updateCategorie = (req, res) => {
                     console.error('❌ Erreur updateCategorie:', err);
                     return res.status(500).json({ success: false, message: 'Erreur serveur' });
                 }
+                createNotification('categorie_modifiee', `Catégorie "${nom.trim()}" modifiée`, { type: 'categorie', id });
+
                 res.status(200).json({ success: true, message: 'Catégorie mise à jour avec succès' });
             });
         });
@@ -109,6 +114,8 @@ export const deleteCategorie = (req, res) => {
             if (result.affectedRows === 0) {
                 return res.status(404).json({ success: false, message: 'Catégorie introuvable' });
             }
+            createNotification('categorie_supprimee', `Catégorie supprimée (id: ${id})`, { type: 'categorie', id });
+
             res.status(200).json({ success: true, message: 'Catégorie supprimée avec succès' });
         });
     });

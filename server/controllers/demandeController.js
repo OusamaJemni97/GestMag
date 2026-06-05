@@ -1,7 +1,9 @@
 // server/controllers/demandeController.js
 
 import db from '../config/db.js';
-import { verifySignature } from '../services/qrService.js'; // optional use
+import { verifySignature } from '../services/qrService.js';
+import { emitDemandeUpdated, emitStockUpdated, emitMovementCreated } from '../services/socketService.js';
+import { createNotification } from '../services/notificationService.js';
 
 /**
  * Create one or more department demands (responsable only)
@@ -49,6 +51,7 @@ export const createDemande = (req, res) => {
               });
             }
             conn.release();
+            createNotification('demande_creee', `${total} demande(s) créée(s)`, { type: 'demande' });
             res.status(201).json({ success: true, message: `${total} demande(s) créée(s)`, count: total });
           });
         }
@@ -103,21 +106,99 @@ export const getAllDemandes = (req, res) => {
 
 /**
  * Update demand status (admin only)
+ * ACCEPTEE → déduit le stock et enregistre un mouvement SORTIE (transaction)
+ * REJETEE  → simple mise à jour du statut
  */
-export const updateStatut = (req, res) => {
+export const updateStatut = async (req, res) => {
   const { id } = req.params;
-  const { statut, commentaire_admin } = req.body; // statut: 'ACCEPTEE' or 'REJETEE'
+  const { statut, commentaire_admin } = req.body;
   if (!['ACCEPTEE', 'REJETEE'].includes(statut)) {
     return res.status(400).json({ success: false, message: 'Statut invalide' });
   }
   if (statut === 'REJETEE' && !commentaire_admin?.trim()) {
     return res.status(400).json({ success: false, message: 'Un motif de rejet est requis' });
   }
-  const query = `UPDATE demandes_departement SET statut = ?, commentaire_admin = ? WHERE id = ?`;
-  db.query(query, [statut, commentaire_admin || null, id], (err, result) => {
-    if (err) return res.status(500).json({ success: false, message: 'Erreur DB' });
-    res.json({ success: true, message: 'Statut mis à jour', affectedRows: result.affectedRows });
-  });
+
+  // ─── REJETEE : pas de modification de stock ───
+  if (statut === 'REJETEE') {
+    const query = `UPDATE demandes_departement SET statut = ?, commentaire_admin = ? WHERE id = ?`;
+    db.query(query, [statut, commentaire_admin || null, id], (err, result) => {
+      if (err) return res.status(500).json({ success: false, message: 'Erreur DB' });
+      emitDemandeUpdated(id, statut);
+      res.json({ success: true, message: 'Demande rejetée', affectedRows: result.affectedRows });
+    });
+    return;
+  }
+
+  // ─── ACCEPTEE : transaction avec déduction de stock ───
+  let conn;
+  try {
+    conn = await db.promise().getConnection();
+    await conn.beginTransaction();
+
+    const [rows] = await conn.query(
+      'SELECT produit_id, quantite FROM demandes_departement WHERE id = ? FOR UPDATE',
+      [id]
+    );
+    if (rows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Demande non trouvée' });
+    }
+
+    const { produit_id, quantite } = rows[0];
+
+    const [stockRows] = await conn.query(
+      'SELECT quantite FROM produits WHERE id = ? FOR UPDATE',
+      [produit_id]
+    );
+    if (stockRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Produit non trouvé' });
+    }
+    if (stockRows[0].quantite < quantite) {
+      await conn.rollback();
+      return res.status(400).json({
+        success: false,
+        message: `Stock insuffisant : ${stockRows[0].quantite} disponible(s), ${quantite} demandé(s)`,
+      });
+    }
+
+    await conn.query(
+      'UPDATE produits SET quantite = quantite - ? WHERE id = ? AND quantite >= ?',
+      [quantite, produit_id, quantite]
+    );
+
+    await conn.query(
+      'INSERT INTO mouvements_stock (produit_id, type, quantite, utilisateur_id) VALUES (?, ?, ?, ?)',
+      [produit_id, 'SORTIE', quantite, req.user.id]
+    );
+
+    await conn.query(
+      'UPDATE demandes_departement SET statut = ?, commentaire_admin = ? WHERE id = ?',
+      ['ACCEPTEE', commentaire_admin || null, id]
+    );
+
+    await conn.commit();
+
+    emitDemandeUpdated(id, 'ACCEPTEE');
+    emitStockUpdated(produit_id, stockRows[0].quantite - quantite);
+    emitMovementCreated({
+      produit_id,
+      type: 'SORTIE',
+      quantite,
+      utilisateur_id: req.user.id,
+      date_mouvement: new Date(),
+    });
+
+    res.json({ success: true, message: 'Demande acceptée et stock déduit' });
+
+  } catch (error) {
+    if (conn) await conn.rollback();
+    console.error('❌ Error accepting demande:', error);
+    res.status(500).json({ success: false, message: 'Erreur serveur' });
+  } finally {
+    if (conn) conn.release();
+  }
 };
 
 /**
@@ -132,6 +213,7 @@ export const deleteDemande = (req, res) => {
     if (result.affectedRows === 0) {
       return res.status(403).json({ success: false, message: 'لا يمكن حذف الطلب أو ليس مالكًا' });
     }
+    createNotification('demande_supprimee', `Demande supprimée (id: ${id})`, { type: 'demande', id });
     res.json({ success: true, message: 'Demande محذوفة' });
   });
 };

@@ -70,6 +70,14 @@ app.use('/api/demandes', authentificationToken, demandeRoutes);
 // مسارات التنبيهات (Alertes) — محمية بكلمة مرور (Token)
 app.use('/api/alertes', authentificationToken, alertRoutes);
 
+// مسارات الإشعارات (Notifications)
+import notificationRoutes from './routes/notificationRoutes.js';
+app.use('/api/notifications', notificationRoutes);
+
+// مسارات الذكاء الاصطناعي (AI Chat) — محمية بكلمة مرور (Token)
+import aiRoutes from './routes/aiRoutes.js';
+app.use('/api/ai', aiRoutes);
+
 // مسار افتراضي للتأكد من أن الخادم يعمل
 app.get('/', (req, res) => res.send('🚀 API Running'));
 
