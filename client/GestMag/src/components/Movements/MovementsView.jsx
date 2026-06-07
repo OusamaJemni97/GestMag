@@ -1,25 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import MovementsFilters from './MovementsFilters.jsx';
-import MovementsExportButtons from './MovementsExportButtons.jsx';
+import { buildQuery } from './buildQuery.js';
 import { getSocket } from '../../services/socketClient.js';
+import { API_BASE } from '../../services/config.js';
 
-const API = 'http://localhost:5000/api/gestionProduits';
+const API = API_BASE + '/gestionProduits';
 
 const authHeaders = () => ({
   'Content-Type': 'application/json',
   Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
 });
-
-const buildQuery = (filters) => {
-  const params = new URLSearchParams();
-  if (filters.produit_id) params.set('produit_id', filters.produit_id);
-  if (filters.type) params.set('type', filters.type);
-  if (filters.date_from) params.set('date_from', filters.date_from);
-  if (filters.date_to) params.set('date_to', filters.date_to);
-  if (filters.page) params.set('page', filters.page);
-  if (filters.limit) params.set('limit', filters.limit);
-  return params.toString();
-};
 
 const MovementsView = ({ produits }) => {
   const [movements, setMovements] = useState([]);
@@ -40,7 +30,7 @@ const MovementsView = ({ produits }) => {
     setError(null);
     try {
       const qs = buildQuery(filters);
-      const res = await fetch(`${API}/movements?${qs}`, { headers: authHeaders() });
+      const res = await fetch(`${API}/movements${qs}`, { headers: authHeaders() });
       const d = await res.json();
       if (res.ok) {
         setMovements(d.data || []);
@@ -102,7 +92,6 @@ const MovementsView = ({ produits }) => {
     <div className="movements-container">
       <div className="movements-header">
         <h3>📊 Historique des Mouvements de Stock</h3>
-        <MovementsExportButtons filters={filters} />
       </div>
 
       <MovementsFilters

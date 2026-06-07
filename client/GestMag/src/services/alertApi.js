@@ -1,4 +1,5 @@
-const API = 'http://localhost:5000/api';
+import { API_BASE } from './config.js';
+const API = API_BASE;
 
 const authHeaders = () => {
   const token = localStorage.getItem('accessToken');

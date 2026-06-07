@@ -23,7 +23,10 @@ export const signData = (data) => {
  */
 export const verifySignature = (data, signature) => {
     const expectedSignature = signData(data);
-    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
+    const sigBuffer = Buffer.from(signature, 'hex');
+    const expBuffer = Buffer.from(expectedSignature, 'hex');
+    if (sigBuffer.length !== expBuffer.length) return false;
+    return crypto.timingSafeEqual(sigBuffer, expBuffer);
 };
 
 /**

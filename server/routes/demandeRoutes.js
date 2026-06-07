@@ -7,7 +7,8 @@ import {
   getMyDemandes,
   getAllDemandes,
   updateStatut,
-  deleteDemande
+  deleteDemande,
+  getDemandeurs
 } from '../controllers/demandeController.js';
 
 const router = express.Router();
@@ -23,6 +24,9 @@ router.get('/mes', getMyDemandes);
 
 // Admin / gestionnaire can view all demands
 router.get('/', authorize('administrateur', 'gestionnaire_magasin'), getAllDemandes);
+
+// Admin/gestionnaire can list distinct demandeurs (for filter dropdown)
+router.get('/demandeurs', authorize('administrateur', 'gestionnaire_magasin'), getDemandeurs);
 
 // Admin can update status (accept/reject)
 router.put('/:id/statut', authorize('administrateur', 'gestionnaire_magasin'), updateStatut);

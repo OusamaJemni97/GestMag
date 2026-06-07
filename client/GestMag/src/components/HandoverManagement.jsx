@@ -2,8 +2,10 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import '../styles/HandoverManagement.css';
 
-const API_TRACKING = 'http://localhost:5000/api/tracking';
-const API_DEMANDES = 'http://localhost:5000/api/demandes';
+import { API_BASE } from '../services/config.js';
+
+const API_TRACKING = API_BASE + '/tracking';
+const API_DEMANDES = API_BASE + '/demandes';
 
 const groupByCreatedAt = (arr) => {
   const groups = {};

@@ -27,8 +27,9 @@ dotenv.config();
 const app = express();
 const server = http.createServer(app);
 
-// استخدام CORS للسماح بالطلبات من مصادر مختلفة (مثل واجهة المستخدم)
-app.use(cors());
+// استخدام CORS للسماح بالطلبات من المصادر المسموح بها
+const corsOrigins = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : ['http://localhost:5173', 'http://localhost:3000'];
+app.use(cors({ origin: corsOrigins, credentials: true }));
 // تفعيل معالجة البيانات المرسلة بصيغة JSON
 app.use(express.json());
 
@@ -73,6 +74,10 @@ app.use('/api/alertes', authentificationToken, alertRoutes);
 // مسارات الإشعارات (Notifications)
 import notificationRoutes from './routes/notificationRoutes.js';
 app.use('/api/notifications', notificationRoutes);
+
+// مسارات التقارير (Rapports)
+import rapportRoutes from './routes/rapportRoutes.js';
+app.use('/api/rapports', rapportRoutes);
 
 // مسارات الذكاء الاصطناعي (AI Chat) — محمية بكلمة مرور (Token)
 import aiRoutes from './routes/aiRoutes.js';

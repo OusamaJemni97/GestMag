@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import QRScanner from './QRScanner';
 import '../styles/DeliveryVerification.css';
+import { API_BASE } from '../services/config.js';
 
-const API = 'http://localhost:5000/api';
+const API = API_BASE;
 
 const DeliveryVerification = () => {
     const [verificationData, setVerificationData] = useState(null);

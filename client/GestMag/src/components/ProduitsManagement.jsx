@@ -2,10 +2,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import '../styles/ProduitsManagement.css';
 import MovementsView from './Movements/MovementsView.jsx';
 import { getSocket } from '../services/socketClient.js';
+import { API_BASE } from '../services/config.js';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
  
-const API            = 'http://localhost:5000/api/gestionProduits';
+const API            = API_BASE + '/gestionProduits';
 const API_CATEGORIES = `${API}/categories`;
 const API_FOURN      = `${API}/fournisseurs`;
+const API_RAPPORT    = API_BASE + '/rapports';
  
 /* ── helpers ── */
 const authHeaders = () => ({
@@ -53,7 +56,7 @@ const ProduitsManagement = () => {
   const [error,        setError]        = useState(null);
 
   /* ── tabs logic ── */
-  const [activeTab, setActiveTab] = useState('list'); // 'list', 'form', 'history', 'movements'
+  const [activeTab, setActiveTab] = useState('list'); // 'list', 'form', 'history', 'movements', 'rapport'
   
   /* ── modal (gestionnaire uniquement) ── */
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -66,16 +69,24 @@ const ProduitsManagement = () => {
   const [detailProd, setDetailProd] = useState(null);
  
   /* ── filters ── */
-  const [search,      setSearch]      = useState('');
-  const [filterCat,   setFilterCat]   = useState('');
-  const [filterStock, setFilterStock] = useState('all');
+  const [search,       setSearch]       = useState('');
+  const [filterCat,    setFilterCat]    = useState('');
+  const [filterStock,  setFilterStock]  = useState('all');
+
+  /* ── rapport / top produits ── */
+  const [rapportData, setRapportData] = useState([]);
+  const [rapportResume, setRapportResume] = useState(null);
+  const [rapportLoading, setRapportLoading] = useState(false);
+  const [rapportFilters, setRapportFilters] = useState({
+    date_from: '', date_to: '', statut: '', categorie_id: '', limit: 10,
+  });
  
   /* ─────────────── init rôle ─────────────── */
   useEffect(() => {
     // Priorité : récupérer le rôle depuis /api/auth/me pour être sûr
     const token = localStorage.getItem('accessToken');
     if (!token) return;
-    fetch('http://localhost:5000/api/auth/me', { headers: authHeaders() })
+    fetch(`${API_BASE}/auth/me`, { headers: authHeaders() })
       .then(r => r.json())
       .then(d => {
         if (d.success && d.user?.roles) {
@@ -84,7 +95,7 @@ const ProduitsManagement = () => {
           if (isGestionnaire(d.user.roles)) setActiveTab('form');
         }
       })
-      .catch(() => {
+      .catch((err) => { console.error('Erreur chargement auth/me:', err);
         const roles = getUserRoles();
         setUserRoles(roles);
         if (isGestionnaire(roles)) setActiveTab('form');
@@ -113,7 +124,7 @@ const ProduitsManagement = () => {
       ]);
       if (cRes.ok) { const d = await cRes.json(); setCategories(d.data   || []); }
       if (fRes.ok) { const d = await fRes.json(); setFournisseurs(d.data || []); }
-    } catch { /* silent */ }
+    } catch { console.error('Erreur chargement meta (catégories/fournisseurs)'); }
   }, []);
 
   const fetchHistory = useCallback(async () => {
@@ -122,7 +133,7 @@ const ProduitsManagement = () => {
       const res = await fetch(`${API}/history`, { headers: authHeaders() });
       const d = await res.json();
       if (res.ok) setHistory(d.data || []);
-    } catch (e) {}
+    } catch (e) { console.error('Erreur chargement historique:', e); }
   }, [userRoles]);
 
   const fetchMovements = useCallback(async () => {
@@ -130,14 +141,37 @@ const ProduitsManagement = () => {
       const res = await fetch(`${API}/movements`, { headers: authHeaders() });
       const d = await res.json();
       if (res.ok) setMovements(d.data || []);
-    } catch (e) {}
+    } catch (e) { console.error('Erreur chargement mouvements:', e); }
   }, []);
+
+  const fetchRapport = useCallback(async () => {
+    setRapportLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (rapportFilters.date_from) params.set('date_from', rapportFilters.date_from);
+      if (rapportFilters.date_to) params.set('date_to', rapportFilters.date_to);
+      if (rapportFilters.statut) params.set('statut', rapportFilters.statut);
+      if (rapportFilters.categorie_id) params.set('categorie_id', rapportFilters.categorie_id);
+      params.set('limit', rapportFilters.limit);
+      const res = await fetch(`${API_RAPPORT}/top-produits?${params}`, { headers: authHeaders() });
+      const d = await res.json();
+      if (res.ok) {
+        setRapportData(d.data || []);
+        setRapportResume(d.resume || null);
+      }
+    } catch (e) { console.error('Erreur chargement rapport:', e); }
+    finally { setRapportLoading(false); }
+  }, [rapportFilters]);
 
   useEffect(() => { 
     fetchProduits(); 
     fetchMeta(); 
     if (activeTab === 'movements' || activeTab === 'list' ) fetchMovements();
   }, [fetchProduits, fetchMeta, fetchHistory, fetchMovements, activeTab]);
+
+  useEffect(() => {
+    if (activeTab === 'rapport') fetchRapport();
+  }, [activeTab, fetchRapport]);
 
   /* ── real-time updates via Socket.IO ── */
   useEffect(() => {
@@ -281,8 +315,13 @@ const ProduitsManagement = () => {
            <button className={`tab-link ${activeTab === 'list' ? 'active' : ''}`} onClick={() => setActiveTab('list')}>
              📦 Liste Inventaire
            </button>
-           <button className={`tab-link ${activeTab === 'movements' ? 'active' : ''}`} onClick={() => setActiveTab('movements')}>
-             🔄 Mouvements Stock
+           {(isGestionnaire(userRoles) || isAdmin(userRoles)) && (
+             <button className={`tab-link ${activeTab === 'movements' ? 'active' : ''}`} onClick={() => setActiveTab('movements')}>
+               🔄 Mouvements Stock
+             </button>
+           )}
+           <button className={`tab-link ${activeTab === 'rapport' ? 'active' : ''}`} onClick={() => { setActiveTab('rapport'); }}>
+             📊 Rapport
            </button>
            {isAdmin(userRoles) && (
              <button className={`tab-link ${activeTab === 'history' ? 'active' : ''}`} onClick={() => setActiveTab('history')}>
@@ -473,6 +512,117 @@ const ProduitsManagement = () => {
       {/* ══ MOVEMENTS VIEW ══ */}
       {activeTab === 'movements' && (
         <MovementsView produits={produits} />
+      )}
+
+      {/* ══ RAPPORT TOP PRODUITS ══ */}
+      {activeTab === 'rapport' && (
+        <div className="pm-rapport-wrapper">
+          <div className="pm-rapport-header">
+            <h3>Rapport des Produits les Plus Demandés</h3>
+          </div>
+
+          {/* ── Filtres ── */}
+          <div className="pm-rapport-filters">
+            <input type="date" className="pm-rf-input" value={rapportFilters.date_from}
+              onChange={e => setRapportFilters(f => ({ ...f, date_from: e.target.value }))} />
+            <input type="date" className="pm-rf-input" value={rapportFilters.date_to}
+              onChange={e => setRapportFilters(f => ({ ...f, date_to: e.target.value }))} />
+            <select className="pm-rf-select" value={rapportFilters.statut}
+              onChange={e => setRapportFilters(f => ({ ...f, statut: e.target.value }))}>
+              <option value="">Tous statuts</option>
+              <option value="ACCEPTEE">Acceptée</option>
+              <option value="EN_ATTENTE">En attente</option>
+              <option value="REJETEE">Rejetée</option>
+            </select>
+            <select className="pm-rf-select" value={rapportFilters.categorie_id}
+              onChange={e => setRapportFilters(f => ({ ...f, categorie_id: e.target.value }))}>
+              <option value="">Toutes catégories</option>
+              {categories.map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}
+            </select>
+            <select className="pm-rf-select" value={rapportFilters.limit}
+              onChange={e => setRapportFilters(f => ({ ...f, limit: e.target.value }))}>
+              <option value={5}>Top 5</option>
+              <option value={10}>Top 10</option>
+              <option value={20}>Top 20</option>
+              <option value={50}>Top 50</option>
+            </select>
+            <button className="pm-rf-btn" onClick={fetchRapport}>Actualiser</button>
+          </div>
+
+          {rapportLoading ? (
+            <div className="pm-loader"><div className="pm-spinner" /><p>Chargement...</p></div>
+          ) : rapportData.length === 0 ? (
+            <p className="pm-empty-state">Aucune donnée pour les filtres sélectionnés</p>
+          ) : (
+            <>
+              {/* ── Cartes résumé ── */}
+              {rapportResume && (
+                <div className="pm-rapport-stats">
+                  <div className="pm-rs-card">
+                    <span className="pm-rs-val">{rapportResume.somme_nombre_demandes}</span>
+                    <span className="pm-rs-lbl">Demandes</span>
+                  </div>
+                  <div className="pm-rs-card">
+                    <span className="pm-rs-val">{rapportData.length}</span>
+                    <span className="pm-rs-lbl">Produits</span>
+                  </div>
+                  <div className="pm-rs-card">
+                    <span className="pm-rs-val">{rapportResume.somme_quantite_totale}</span>
+                    <span className="pm-rs-lbl">Qté totale demandée</span>
+                  </div>
+                </div>
+              )}
+
+              {/* ── Bar Chart ── */}
+              <div className="pm-rapport-chart">
+                <ResponsiveContainer width="100%" height={Math.max(250, rapportData.length * 40)}>
+                  <BarChart data={rapportData} layout="vertical" margin={{ left: 120, right: 30, top: 10, bottom: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis type="number" />
+                    <YAxis type="category" dataKey="nom" width={120} tick={{ fontSize: 12 }} />
+                    <Tooltip formatter={(value, name) => {
+                      if (name === 'quantite_totale_demandee') return [value, 'Qté demandée'];
+                      return [value, name];
+                    }} />
+                    <Bar dataKey="quantite_totale_demandee" fill="#7c3aed" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* ── Tableau ── */}
+              <div className="pm-rapport-table-wrap">
+                <table className="pm-table pm-rapport-table">
+                  <thead>
+                    <tr>
+                      <th>Produit</th>
+                      <th>Code</th>
+                      <th>Catégorie</th>
+                      <th>Qté demandée</th>
+                      <th>Nb demandes</th>
+                      <th>Moyenne</th>
+                      <th>Stock actuel</th>
+                      <th>Dernière demande</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rapportData.map((r, i) => (
+                      <tr key={r.id}>
+                        <td><span className="pm-rank">{i + 1}</span> {r.nom}</td>
+                        <td>{r.code || '—'}</td>
+                        <td>{r.categorie_nom || '—'}</td>
+                        <td className="pm-qt-highlight">{r.quantite_totale_demandee}</td>
+                        <td>{r.nombre_demandes}</td>
+                        <td>{r.moyenne_quantite}</td>
+                        <td className={r.stock_actuel <= 0 ? 'pm-stock-out' : ''}>{r.stock_actuel}</td>
+                        <td>{new Date(r.derniere_demande).toLocaleDateString('fr-FR')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       {/* ══ FORM VIEW (Gestionnaire Only) ══ */}

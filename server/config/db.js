@@ -25,17 +25,18 @@ const pool = mysql.createPool({
   connectionLimit:   10,
   waitForConnections: true,
   queueLimit:        0,
+  connectTimeout:    30000,
   ...sslConfig,
 });
 
 // Vérification initiale
 pool.getConnection((err, conn) => {
   if (err) {
-    console.error('❌ MySQL Error:', err.message);
-    process.exit(1);
+    console.error('⚠️ MySQL initial connection failed (will retry on demand):', err.message);
+  } else {
+    console.log('✅ MySQL Connected');
+    conn.release();
   }
-  console.log('✅ MySQL Connected');
-  conn.release();
 });
 
 const db = pool;

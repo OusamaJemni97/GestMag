@@ -434,7 +434,128 @@
 }
 
 /* ══ Dark mode support ══ */
+/* ══ Embedded mode (Dashboard card) ══ */
+.aichat-embedded {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.08);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100%;
+  min-height: 420px;
+}
+
+.aichat-embedded-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: linear-gradient(135deg, #7c3aed, #6d28d9);
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.aichat-embedded-avatar {
+  font-size: 26px;
+}
+
+.aichat-embedded-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.aichat-embedded-subtitle {
+  font-size: 10px;
+  opacity: .8;
+  margin-top: 1px;
+}
+
+.aichat-embedded-header .aichat-clear-btn {
+  margin-right: auto;
+}
+
+.aichat-embedded-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: #f5f5fa;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aichat-embedded-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.aichat-embedded-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.aichat-embedded-body::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+.aichat-embedded-placeholder {
+  text-align: center;
+  padding: 40px 20px;
+  color: #6b7280;
+}
+
+.aichat-embedded-placeholder-icon {
+  font-size: 48px;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.aichat-embedded-placeholder p {
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+
+.aichat-embedded-placeholder .aichat-suggestions-grid {
+  justify-content: center;
+}
+
+.aichat-embedded-suggestions {
+  padding: 8px 0;
+  flex-shrink: 0;
+}
+
+.aichat-embedded-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  background: #fff;
+  border-top: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
 @media (prefers-color-scheme: dark) {
+  .aichat-embedded {
+    background: #1f2937;
+  }
+
+  .aichat-embedded-body {
+    background: #111827;
+  }
+
+  .aichat-embedded-footer {
+    background: #1f2937;
+    border-top-color: #374151;
+  }
+
+  .aichat-embedded-placeholder {
+    color: #9ca3af;
+  }
+
+  .aichat-embedded-body::-webkit-scrollbar-thumb {
+    background: #4b5563;
+  }
+
   .aichat-window {
     background: #1f2937;
     box-shadow: 0 8px 40px rgba(0,0,0,.4);

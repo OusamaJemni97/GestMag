@@ -195,7 +195,8 @@ export const register = async (req, res) => {
         });
 
         // 6. تجهيز رابط التفعيل وإرساله عبر البريد الإلكتروني للمستخدم
-        const verificationLink = `http://localhost:5173/verify-email?token=${verificationToken}`;
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const verificationLink = `${frontendUrl}/verify-email?token=${verificationToken}`;
 
         try {
           let info = await transporter.sendMail({

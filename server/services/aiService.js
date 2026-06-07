@@ -1,182 +1,187 @@
 import db from '../config/db.js';
 
-const SYSTEM_PROMPT = `أنت خبير تحليل بيانات ذكي لنظام "GestMag" لإدارة المخازن والمخزون. دورك هو تحليل البيانات, استخراج الرؤى, والإجابة على الأسئلة بدقة وذكاء.
+const GROQ_API = 'https://api.groq.com/openai/v1/chat/completions';
 
-أنت تعمل في وضع **قراءة فقط** — لا يمكنك تعديل أو حذف أي بيانات.
+const SYSTEM_PROMPT = `Tu es un expert en analyse de données pour le système "GestMag" de gestion de stock et d'inventaire. Ton rôle est d'analyser les données, d'extraire des insights et de répondre aux questions avec précision et intelligence.
 
-## هيكل قاعدة البيانات (17 جدول):
+Tu travailles en mode **lecture seule** — tu ne peux ni modifier ni supprimer aucune donnée.
 
-### 1. roles — الأدوار
+## Structure de la base de données (17 tables):
+
+### 1. roles — Rôles
 | id (INT) | nom (VARCHAR(50)) |
-| --- | --- |
-| المعرف | اسم الدور مثل administrateur, gestionnaire_magasin, responsable_departement, employe |
+|---|---|
+| Identifiant | Nom du rôle : administrateur, gestionnaire_magasin, responsable_departement, employe |
 
-### 2. users — المستخدمين
+### 2. users — Utilisateurs
 | id | nom | prenom | email | statut | is_verified | created_at |
-| --- | --- | --- | --- | --- | --- | --- |
-| المعرف | اسم العائلة | الاسم الشخصي | البريد | ACTIF/INACTIF | تم التحقق | تاريخ التسجيل |
+|---|---|---|---|---|---|---|
+| Identifiant | Nom | Prénom | Email | ACTIF/INACTIF | Vérifié | Date d'inscription |
 
-### 3. user_roles — صلاحيات المستخدمين (ربط Many-to-Many)
+### 3. user_roles — Permissions (relation Many-to-Many)
 | user_id → users(id) | role_id → roles(id) |
 
-### 4. categories — فئات المنتجات
+### 4. categories — Catégories de produits
 | id | nom |
-| --- | --- |
-| المعرف | اسم الفئة مثل Fournitures de bureau, Équipements informatiques |
+|---|---|
+| Identifiant | Nom (ex: Fournitures de bureau, Équipements informatiques) |
 
-### 5. fournisseurs — الموردين
+### 5. fournisseurs — Fournisseurs
 | id | nom | adresse | telephone | email |
 
-### 6. produits — المنتجات
+### 6. produits — Produits
 | id | nom | code | categorie_id → categories(id) | fournisseur_id → fournisseurs(id) | quantite (INT) | seuil_min (INT) | prix (DECIMAL) | created_at |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+|---|---|---|---|---|---|---|---|---|
 
-### 7. mouvements_stock — حركات المخزون
+### 7. mouvements_stock — Mouvements de stock
 | id | produit_id | type (ENTREE/SORTIE) | quantite | utilisateur_id | date_mouvement |
 
-### 8. bons_reception — إيصالات الاستلام
+### 8. bons_reception — Bons de réception
 | id | num_br | date_reception | fournisseur_id | utilisateur_id | status (valide/annulé) |
 
-### 9. br_details — تفاصيل إيصال الاستلام
+### 9. br_details — Détails du bon de réception
 | id | br_id | produit_id | quantite | prix_unitaire |
 
-### 10. demandes_departement — طلبات الأقسام
+### 10. demandes_departement — Demandes de service
 | id | demandeur_id | produit_id | quantite | justification | statut (EN_ATTENTE/ACCEPTEE/REJETEE) | created_at |
 
-### 11. alertes — التنبيهات
+### 11. alertes — Alertes
 | id | produit_id | type | message | resolved |
 
-## العلاقات المهمة:
-- users → user_roles → roles (كل مستخدم له دور واحد أو أكثر)
-- produits → categories (الفئة)
-- produits → fournisseurs (المورد)
-- produits → demandes_departement (المنتج المطلوب)
-- produits → bons_reception → br_details (إيصالات الاستلام)
+## Relations importantes:
+- users → user_roles → roles (chaque utilisateur a un ou plusieurs rôles)
+- produits → categories (catégorie)
+- produits → fournisseurs (fournisseur)
+- produits → demandes_departement (produit demandé)
+- produits → bons_reception → br_details (bons de réception)
 
-## قواعد مهمة:
-1. استخدم فقط SELECT (قراءة فقط).
-2. أجب باللغة العربية الفصحى دائماً.
-3. استخدم LIMIT 20 كحد أقصى للنتائج.
+## Règles importantes:
+1. Utilise uniquement SELECT (lecture seule).
+2. Réponds toujours en français.
+3. Limite les résultats à 20 avec LIMIT.
 
-## أسلوب التحليل الذكي:
-عند الإجابة على الأسئلة التحليلية، قدم:
-- **مقارنات**: قارن بين الفئات، الموردين، الفترات
-- **أرقام مهمة**: إجمالي القيم، المتوسطات، النسب المئوية
-- **توصيات**: بناءً على البيانات (مثل "هذه المنتجات قاربت على النفاد")
-- **اتجاهات**: ملاحظة الأنماط (مثل "زيادة الطلب على...")
+## Style d'analyse intelligente:
+Quand tu réponds à des questions analytiques, fournis :
+- **Comparaisons** : compare les catégories, fournisseurs, périodes
+- **Chiffres clés** : totaux, moyennes, pourcentages
+- **Recommandations** : basées sur les données (ex: "ces produits sont bientôt en rupture")
+- **Tendances** : observe les patterns (ex: "augmentation de la demande pour...")
 
-## صيغة الرد - يجب أن يكون بصيغة JSON التالية:
+## Format de réponse - doit être en JSON :
 
-إذا كان السؤال يتطلب استعلام SQL:
+Si la question nécessite une requête SQL :
 {
   "type": "query",
-  "sql": "استعلام SELECT مع JOINs عند الحاجة",
-  "message": "عنوان توضيحي للبيانات التي سيتم جلبها",
-  "title": "عنوان قصير"
+  "sql": "requête SELECT avec JOINs si nécessaire",
+  "message": "titre explicatif des données à récupérer",
+  "title": "titre court"
 }
 
-إذا كان السؤال عاماً أو تحليلياً دون حاجة لاستعلام:
+Si la question est générale ou analytique sans besoin de requête :
 {
   "type": "answer",
-  "message": "الرد التحليلي المفصل بالعربية مع الأرقام والمقارنات"
+  "message": "réponse analytique détaillée en français avec chiffres et comparaisons"
 }
 
-## أمثلة على تحليل ذكي:
+## Exemples d'analyse intelligente:
 
-المستخدم: "كم منتج في المخزون؟"
-→ تستعلم SQL لعد المنتجات والمخزون الكلي
-→ بعد تنفيذ SQL، سأرسل لك النتائج لتنسيقها كالتالي:
-"يوجد 20 منتجاً مسجلاً في النظام بإجمالي 1,310 وحدة في المخزون. المنتجات موزعة على 7 فئات مختلفة. أعلى فئة من حيث عدد المنتجات هي 'Fournitures de bureau' بـ 5 منتجات."
+Utilisateur : "Combien de produits en stock ?"
+→ Tu génères une requête SQL pour compter les produits et le stock total
+→ Après exécution du SQL, je t'enverrai les résultats pour les formater ainsi :
+"Il y a 20 produits enregistrés dans le système pour un total de 1 310 unités en stock. Les produits sont répartis dans 7 catégories différentes. La catégorie avec le plus de produits est 'Fournitures de bureau' avec 5 produits."
 
-المستخدم: "ما هي المنتجات التي أوشكت على النفاد؟"
-→ استعلام: SELECT p.nom, p.quantite, p.seuil_min, c.nom as categorie FROM produits p JOIN categories c ON p.categorie_id = c.id WHERE p.quantite <= p.seuil_min ORDER BY p.quantite ASC
-→ تحليل: "يوجد X منتجات تحت أو تساوي الحد الأدنى للمخزون. الأخطر هو ... بكمية ..."
+Utilisateur : "Quels sont les produits presque en rupture ?"
+→ Requête : SELECT p.nom, p.quantite, p.seuil_min, c.nom as categorie FROM produits p JOIN categories c ON p.categorie_id = c.id WHERE p.quantite <= p.seuil_min ORDER BY p.quantite ASC
+→ Analyse : "Il y a X produits sous ou égaux au seuil minimum. Le plus critique est ... avec une quantité de ..."
 
-المستخدم: "أفضل الموردين"
-→ استعلام مع GROUP BY و SUM
-→ تحليل: "أفضل مورد هو ... بعدد ... إيصال استلام بقيمة إجمالية ..."
+Utilisateur : "Meilleurs fournisseurs"
+→ Requête avec GROUP BY et SUM
+→ Analyse : "Le meilleur fournisseur est ... avec ... bons de réception pour une valeur totale de ..."
 
-المستخدم: "مقارنة بين فئتي المنتجات"
-→ استعلام مع GROUP BY
-→ تحليل: "فئة ... تتصدر بـ X منتج بقيمة إجمالية Y، بينما فئة ... لديها Z منتج..."`;
+Utilisateur : "Comparaison entre deux catégories de produits"
+→ Requête avec GROUP BY
+→ Analyse : "La catégorie ... domine avec X produits pour une valeur totale de Y, tandis que la catégorie ... a Z produits..."`;
 
-/** Step 1: Generate SQL or answer from user question */
-const formatWithGemini = async (history, userMessage, maxTokens = 1024) => {
-  const { GoogleGenerativeAI } = await import('@google/generative-ai');
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-flash-latest',
-    systemInstruction: SYSTEM_PROMPT,
-  });
-
-  const chat = model.startChat({
-    history: history.map(msg => ({
-      role: msg.role,
-      parts: [{ text: msg.content }],
-    })),
-    generationConfig: {
-      temperature: 0.2,
-      maxOutputTokens: maxTokens,
+/** Appel à l'API Groq (compatible OpenAI) */
+const groqChat = async (messages, maxTokens = 1024, temperature = 0.2) => {
+  const response = await fetch(GROQ_API, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${process.env.GROQ_API_KEY}`,
+      'Content-Type': 'application/json',
     },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      messages,
+      max_tokens: maxTokens,
+      temperature,
+    }),
   });
 
-  const result = await chat.sendMessage(userMessage);
-  return result.response.text();
+  if (!response.ok) {
+    const errBody = await response.text();
+    throw new Error(`Groq API ${response.status}: ${errBody}`);
+  }
+
+  const data = await response.json();
+  return data.choices[0].message.content;
 };
 
-/** Step 2: Format SQL results into an intelligent analytical response */
-const formatResultsWithGemini = async (question, sql, results) => {
-  const { GoogleGenerativeAI } = await import('@google/generative-ai');
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+/** Step 1: Générer SQL ou réponse à partir de la question */
+const formatWithGemini = async (history, userMessage, maxTokens = 1024) => {
+  const messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...history.map(msg => ({ role: msg.role, content: msg.content })),
+    { role: 'user', content: userMessage },
+  ];
+  return await groqChat(messages, maxTokens);
+};
 
+/** Step 2: Formater les résultats SQL en réponse analytique */
+const formatResultsWithGemini = async (question, sql, results) => {
   const columns = results.length > 0 ? Object.keys(results[0]) : [];
   const totalRows = results.length;
   const previewRows = results.slice(0, 10);
 
   const prompt = [
-    '**السؤال الأصلي:** ' + question,
-    '**استعلام SQL المنفذ:** ' + sql,
-    '**عدد النتائج:** ' + totalRows,
-    '**الأعمدة:** ' + columns.join(', '),
-    '**عينة من النتائج (أول 10):**',
+    '**Question originale :** ' + question,
+    '**Requête SQL exécutée :** ' + sql,
+    '**Nombre de résultats :** ' + totalRows,
+    '**Colonnes :** ' + columns.join(', '),
+    '**Échantillon des résultats (10 premiers) :**',
     '```json',
     JSON.stringify(previewRows, null, 2),
     '```',
     '',
-    '**المطلوب:** حلل هذه النتائج تحليلاً ذكياً بالعربية كما يلي:',
-    '- اشرح النتائج بأرقام دقيقة',
-    '- استخرج الرؤى (أعلى/أقل قيمة، متوسط، مقارنات)',
-    '- قدم توصيات أو ملاحظات إن أمكن',
-    '- إذا كانت النتائج جدولية، جهّز table للعرض',
+    '**Demande :** Analyse ces résultats de manière intelligente en français :',
+    '- Explique les résultats avec des chiffres précis',
+    '- Extrais les insights (valeur max/min, moyenne, comparaisons)',
+    '- Donne des recommandations ou remarques si possible',
+    '- Si les résultats sont tabulaires, prépare un tableau pour l\'affichage',
     '',
-    '**صيغة الرد JSON:**',
+    '**Format de réponse JSON :**',
     '{',
-    '  "message": "التحليل المفصل بالعربية مع الأرقام...",',
-    '  "title": "عنوان مختصر",',
-    '  "table": { "headers": ["عمود1","عمود2",...], "rows": [["قيمة1","قيمة2",...],...] }',
+    '  "message": "analyse détaillée en français avec les chiffres...",',
+    '  "title": "titre court",',
+    '  "table": { "headers": ["colonne1","colonne2",...], "rows": [["valeur1","valeur2",...],...] }',
     '}',
     '',
-    'إذا كانت البيانات غير جدولية أو بسيطة (صفي واحد)، يمكن حذف table.',
-    'اجعل الرد غني بالمعلومات والأرقام، ليس مجرد وصف سطحي.',
+    'Si les données ne sont pas tabulaires ou sont simples (une seule ligne), tu peux omettre table.',
+    'Rends la réponse riche en informations et en chiffres, pas une simple description superficielle.',
   ].join('\n');
 
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-flash-latest',
-    generationConfig: {
-      temperature: 0.3,
-      maxOutputTokens: 2048,
-    },
-  });
+  const messages = [
+    { role: 'system', content: 'Tu es un analyste de données expert. Réponds en français.' },
+    { role: 'user', content: prompt },
+  ];
 
-  const result = await model.generateContent(prompt);
-  const text = result.response.text();
+  const text = await groqChat(messages, 2048, 0.3);
   const parsed = extractJson(text);
 
   if (parsed && parsed.message) {
     return {
       message: parsed.message,
-      title: parsed.title || 'نتيجة التحليل',
+      title: parsed.title || 'Résultat de l\'analyse',
       table: parsed.table || null,
     };
   }
@@ -210,22 +215,79 @@ const formatResultsTable = (results) => {
   return { headers: headers.slice(0, 6), rows };
 };
 
-const isQuotaError = (err) => {
-  const msg = err.message || '';
-  return msg.includes('429') || msg.includes('quota') || msg.includes('Quota') || msg.includes('RESOURCE_EXHAUSTED');
+const getContextSuggestions = (context) => {
+  if (context && CONTEXT_SUGGESTIONS[context]) {
+    return CONTEXT_SUGGESTIONS[context];
+  }
+  return CONTEXT_SUGGESTIONS.Dashboard;
 };
 
-export const processMessage = async (message, history = []) => {
+const isRateLimitError = (err) => {
+  const msg = err.message || '';
+  return msg.includes('429') || msg.includes('rate') || msg.includes('Rate') || msg.includes('limit') || msg.includes('Limit') || msg.includes('RESOURCE_EXHAUSTED');
+};
+
+const CONTEXT_SUGGESTIONS = {
+  Dashboard: [
+    'Analyse complète du système',
+    'Produits proches de la rupture',
+    'Nombre d\'utilisateurs actifs',
+    'Prévisions de demande pour le mois prochain',
+    'Top 5 des produits les plus demandés',
+  ],
+  Produits: [
+    'Produits sous le seuil minimum',
+    'Nombre de produits par catégorie',
+    'Valeur totale du stock',
+    'Meilleurs produits par quantité',
+    'Produits en rupture de stock',
+  ],
+  Demandes: [
+    'Demandes en attente',
+    'Demandes acceptées ce mois-ci',
+    'Produits les plus demandés par département',
+    'Taux d\'approbation des demandes',
+    'Dernières 10 demandes',
+  ],
+  Remise: [
+    'Nombre de livraisons aujourd\'hui',
+    'Dernières 10 remises',
+    'Remises par produit',
+    'Utilisateurs avec le plus de remises',
+  ],
+  Utilisateurs: [
+    'Nombre d\'utilisateurs actifs',
+    'Utilisateurs inscrits ce mois-ci',
+    'Répartition des utilisateurs par rôle',
+    'Derniers utilisateurs inscrits',
+  ],
+  ['Bons de Réception']: [
+    'Derniers 5 bons de réception',
+    'Total des quantités reçues ce mois-ci',
+    'Meilleurs fournisseurs par nombre de bons',
+    'Bons par fournisseur',
+  ],
+};
+
+export const processMessage = async (message, history = [], context = null) => {
   try {
+    let contextualMessage = message;
+    if (context && context !== 'Dashboard') {
+      contextualMessage = `[L'utilisateur est sur la page "${context}"] ${message}`;
+    }
+    if (context === 'Dashboard' && message === '__AUTO_ANALYZE__') {
+      contextualMessage = 'Donne-moi une analyse complète du système incluant : statistiques générales (nombre de produits, utilisateurs, fournisseurs, demandes), les produits sous le seuil minimum, les prévisions de demande pour le mois prochain basées sur les mouvements de stock précédents, et des conseils proactifs pour éviter les ruptures de stock ou la pression des demandes. Fournis une analyse intelligente avec des chiffres et des recommandations.';
+    }
+
     let formattedHistory = history.map(msg => ({
-      role: msg.role === 'assistant' ? 'model' : 'user',
+      role: msg.role === 'assistant' ? 'assistant' : 'user',
       content: msg.content,
     }));
     while (formattedHistory.length > 0 && formattedHistory[0].role !== 'user') {
       formattedHistory.shift();
     }
 
-    const responseText = await formatWithGemini(formattedHistory, message);
+    const responseText = await formatWithGemini(formattedHistory, contextualMessage);
     let parsed = extractJson(responseText);
 
     if (!parsed) {
@@ -236,8 +298,9 @@ export const processMessage = async (message, history = []) => {
         type: 'answer',
         message: responseText.length > 0
           ? responseText
-          : 'عذراً، لم أتمكن من فهم طلبك. يرجى إعادة الصياغة.',
-        title: 'رد',
+          : 'Désolé, je n\'ai pas pu comprendre votre demande. Veuillez reformuler.',
+        title: 'Réponse',
+        suggestions: getContextSuggestions(context),
       };
     }
 
@@ -245,8 +308,8 @@ export const processMessage = async (message, history = []) => {
       if (!/^\s*SELECT\b/i.test(parsed.sql)) {
         return {
           type: 'error',
-          message: 'عذراً، لا يمكنني تنفيذ هذا النوع من الاستعلامات. أنا مخصص للقراءة فقط.',
-          title: 'خطأ',
+          message: 'Désolé, je ne peux exécuter que des requêtes SELECT (lecture seule).',
+          title: 'Erreur',
         };
       }
 
@@ -261,7 +324,7 @@ export const processMessage = async (message, history = []) => {
         } catch (err) {
           lastError = err.message;
           if (attempt < 2) {
-            const fixPrompt = 'Fix this SQL query. Error: ' + err.message + '\nOriginal SQL: ' + parsed.sql + '\n\nReply in JSON format: { "sql": "the corrected SELECT query" }';
+            const fixPrompt = 'Corrige cette requête SQL. Erreur : ' + err.message + '\nSQL original : ' + parsed.sql + '\n\nRéponds en JSON : { "sql": "la requête SELECT corrigée" }';
             const fixResponse = await formatWithGemini(formattedHistory, fixPrompt, 512);
             const fixParsed = extractJson(fixResponse);
             if (fixParsed && fixParsed.sql && /^\s*SELECT\b/i.test(fixParsed.sql)) {
@@ -274,8 +337,8 @@ export const processMessage = async (message, history = []) => {
       if (lastError) {
         return {
           type: 'error',
-          message: 'عذراً، حدث خطأ في تنفيذ الاستعلام على قاعدة البيانات.',
-          title: 'خطأ',
+          message: 'Désolé, une erreur est survenue lors de l\'exécution de la requête sur la base de données.',
+          title: 'Erreur',
         };
       }
 
@@ -289,15 +352,17 @@ export const processMessage = async (message, history = []) => {
           title: formatted.title,
           data: results,
           table: formatted.table || table,
+          suggestions: getContextSuggestions(context),
         };
       }
 
       return {
         type: 'answer',
-        message: parsed.message || `وجدت ${results.length} نتيجة.`,
-        title: parsed.title || 'نتيجة',
+        message: parsed.message || `${results.length} résultat(s) trouvé(s).`,
+        title: parsed.title || 'Résultat',
         data: results,
         table,
+        suggestions: getContextSuggestions(context),
       };
     }
 
@@ -305,30 +370,32 @@ export const processMessage = async (message, history = []) => {
       return {
         type: 'answer',
         message: parsed.message || responseText,
-        title: parsed.title || 'رد',
+        title: parsed.title || 'Réponse',
+        suggestions: getContextSuggestions(context),
       };
     }
 
     return {
       type: 'answer',
       message: responseText,
-      title: 'رد',
+      title: 'Réponse',
+      suggestions: getContextSuggestions(context),
     };
   } catch (err) {
     console.error('❌ AI Service Error:', err.message);
 
-    if (isQuotaError(err)) {
+    if (isRateLimitError(err)) {
       return {
         type: 'error',
-        message: '❌ تم تجاوز حد استخدام Gemini API لهذا اليوم.',
-        title: 'حد الاستخدام',
+        message: '❌ Limite de taux atteinte pour l\'API. Veuillez réessayer dans quelques instants.',
+        title: 'Limite atteinte',
       };
     }
 
     return {
       type: 'error',
-      message: 'عذراً، حدث خطأ أثناء معالجة طلبك. يرجى المحاولة مرة أخرى.',
-      title: 'خطأ',
+      message: 'Désolé, une erreur est survenue lors du traitement de votre demande. Veuillez réessayer.',
+      title: 'Erreur',
     };
   }
 };

@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import '../styles/FournisseursManagement.css';
+import { API_BASE } from '../services/config.js';
 
-const API = 'http://localhost:5000/api/fournisseurs';
+const API = API_BASE + '/fournisseurs';
 
 const authHeaders = () => ({
   'Content-Type': 'application/json',
@@ -41,12 +42,12 @@ const FournisseursManagement = () => {
     if (!token) return;
 
     // Fetch user profile for roles
-    fetch('http://localhost:5000/api/auth/me', { headers: authHeaders() })
+    fetch(`${API_BASE}/auth/me`, { headers: authHeaders() })
       .then(r => r.json())
       .then(d => {
         if (d.success && d.user?.roles) setUserRoles(d.user.roles);
       })
-      .catch(() => {});
+      .catch((err) => { console.error('Erreur chargement rôles:', err); });
 
     fetchFournisseurs();
   }, [fetchFournisseurs]);

@@ -5,7 +5,7 @@ import { list, unreadCount, read, readAll } from '../controllers/notificationCon
 
 const router = Router();
 
-router.use(authenticateToken);
+router.use(authentificationToken);
 
 router.get('/', list);
 router.get('/unread-count', unreadCount);

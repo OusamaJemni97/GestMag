@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import loginIllustration from '../assets/login-illustration.png';
 import '../styles/Login.css';
+import { API_BASE } from '../services/config.js';
 
 const Login = () => {
   // تعريف الحالات (States) لإدارة مدخلات المستخدم وعملية التحميل والأخطاء
@@ -20,7 +21,7 @@ const Login = () => {
 
     try {
       // إرسال طلب POST إلى الـ API الخاص بتسجيل الدخول في الخادم
-      const response = await fetch('http://localhost:5000/api/auth/login', {
+      const response = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

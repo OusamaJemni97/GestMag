@@ -115,7 +115,8 @@ export const createUser = (req, res) => {
         }
 
         // إعداد وتجهيز رابط التوثيق لإرساله بالإيميل
-        const verificationLink = `http://localhost:5173/verify-email?token=${verificationToken}`;
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const verificationLink = `${frontendUrl}/verify-email?token=${verificationToken}`;
 
         try {
           // إرسال الإيميل متضمناً كلمة المرور الأولية ورابط التحقق
@@ -138,7 +139,7 @@ export const createUser = (req, res) => {
                 `,
           });
           console.log("Email d'accès envoyé: %s", info.messageId);
-          console.log("URL de prévisualisation: %s", nodemailer.getTestMessageUrl(info));
+          // nodemailer preview URL désactivé (non supporté avec SMTP Gmail)
         } catch (mailError) {
           console.error("Erreur envoi email d'accès:", mailError);
         }

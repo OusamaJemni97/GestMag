@@ -3,10 +3,12 @@ import { Server } from 'socket.io';
 let io = null;
 
 export const initSocket = (server) => {
+  const corsOrigins = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : ['http://localhost:5173', 'http://localhost:3000'];
   io = new Server(server, {
     cors: {
-      origin: '*',
+      origin: corsOrigins,
       methods: ['GET', 'POST'],
+      credentials: true,
     },
   });
 

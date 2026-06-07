@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import '../styles/AIChat.css';
+import { API_BASE } from '../services/config.js';
 
-const API = 'http://localhost:5000/api';
+const API = API_BASE;
 
 const MsgTable = ({ table }) => {
   if (!table || !table.headers || !table.rows || table.rows.length === 0) return null;
@@ -25,27 +26,15 @@ const MsgTable = ({ table }) => {
   );
 };
 
-const SUGGESTED_QUESTIONS = [
-  'ما هي المنتجات التي أوشكت على النفاد؟',
-  'كم عدد المستخدمين النشطين؟',
-  'ما هي أفضل الفئات من حيث المخزون؟',
-  'من هم الموردون الأكثر تعاملاً؟',
-  'كم عدد طلبات الأقسام المعلقة؟',
-  'إجمالي قيمة المخزون الحالي',
-];
-
-const AIChat = () => {
+const AIChat = ({ embedded, pageContext }) => {
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState([
-    {
-      role: 'assistant',
-      content: '👋 مرحباً! أنا مساعد GestMag الذكي. يمكنني مساعدتك في تحليل المخزون والمستخدمين والموردين والطلبات.\n\nاسألني أي سؤال أو اختر من الاقتراحات أدناه 👇',
-    },
-  ]);
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [unread, setUnread] = useState(1);
+  const [unread, setUnread] = useState(0);
+  const [suggestions, setSuggestions] = useState([]);
   const messagesEndRef = useRef(null);
+  const autoSentRef = useRef(false);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -58,20 +47,57 @@ const AIChat = () => {
     }
   }, [open, messages]);
 
-  const handleSend = async () => {
-    const text = input.trim();
+  useEffect(() => {
+    if (pageContext === 'Dashboard' && !autoSentRef.current) {
+      setSuggestions([]);
+      setMessages([
+        {
+          role: 'assistant',
+          content: '🧠 Analyse du système en cours...',
+        },
+      ]);
+      autoSentRef.current = true;
+      setLoading(true);
+
+      const token = localStorage.getItem('accessToken');
+      if (!token) {
+        setMessages([{ role: 'assistant', content: '⚠️ Veuillez vous connecter d\'abord.' }]);
+        setLoading(false);
+        return;
+      }
+
+      fetch(`${API}/ai/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ message: '__AUTO_ANALYZE__', history: [], context: 'Dashboard' }),
+      })
+        .then(r => r.json())
+        .then(data => {
+          setMessages([{
+            role: 'assistant',
+            content: data.message || 'Désolé, je n\'ai pas pu analyser le système.',
+            table: data.table || null,
+          }]);
+          setSuggestions(data.suggestions || []);
+        })
+        .catch(err => {
+          setMessages([{ role: 'assistant', content: `❌ Erreur: ${err.message}` }]);
+        })
+        .finally(() => setLoading(false));
+    }
+  }, [pageContext]);
+
+  const handleSend = async (textOverride) => {
+    const text = (textOverride || input).trim();
     if (!text || loading) return;
 
-    setInput('');
+    if (!textOverride) setInput('');
     setMessages(prev => [...prev, { role: 'user', content: text }]);
     setLoading(true);
 
     const token = localStorage.getItem('accessToken');
     if (!token) {
-      setMessages(prev => [
-        ...prev,
-        { role: 'assistant', content: '⚠️ يرجى تسجيل الدخول أولاً.' },
-      ]);
+      setMessages(prev => [...prev, { role: 'assistant', content: '⚠️ Veuillez vous connecter d\'abord.' }]);
       setLoading(false);
       return;
     }
@@ -84,11 +110,8 @@ const AIChat = () => {
     try {
       const res = await fetch(`${API}/ai/chat`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ message: text, history }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ message: text, history, context: pageContext || null }),
       });
 
       if (!res.ok) {
@@ -100,17 +123,12 @@ const AIChat = () => {
 
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: data.message || 'عذراً، لم أتمكن من معالجة طلبك.',
+        content: data.message || 'Désolé, je n\'ai pas pu traiter votre demande.',
         table: data.table || null,
       }]);
+      if (data.suggestions) setSuggestions(data.suggestions);
     } catch (err) {
-      setMessages(prev => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: `❌ خطأ: ${err.message}`,
-        },
-      ]);
+      setMessages(prev => [...prev, { role: 'assistant', content: `❌ Erreur: ${err.message}` }]);
     } finally {
       setLoading(false);
     }
@@ -124,12 +142,17 @@ const AIChat = () => {
   };
 
   const handleClear = () => {
-    setMessages([
-      {
-        role: 'assistant',
-        content: '👋 مرحباً! كيف يمكنني مساعدتك في إدارة المخزون؟',
-      },
-    ]);
+    setMessages([]);
+    setSuggestions([]);
+    autoSentRef.current = false;
+  };
+
+  const handleSuggestionClick = (q) => {
+    if (embedded) {
+      handleSend(q);
+    } else {
+      setInput(q);
+    }
   };
 
   const renderMessage = (msg) => (
@@ -139,12 +162,92 @@ const AIChat = () => {
     </>
   );
 
+  if (embedded) {
+    return (
+      <div className="aichat-embedded">
+        <div className="aichat-embedded-header">
+          <span className="aichat-embedded-avatar">🧠</span>
+          <div>
+            <div className="aichat-embedded-title">Assistant Intelligent</div>
+            <div className="aichat-embedded-subtitle">GestMag AI — Analyse, prévisions et conseils</div>
+          </div>
+            <button className="aichat-clear-btn" onClick={handleClear} title="Effacer la conversation">🗑️</button>
+        </div>
+        <div className="aichat-embedded-body">
+          {messages.length === 0 && !loading && (
+            <div className="aichat-embedded-placeholder">
+              <span className="aichat-embedded-placeholder-icon">🧠</span>
+              <p>Posez-moi des questions sur le stock, les utilisateurs et les fournisseurs</p>
+              <div className="aichat-suggestions-grid">
+                {(suggestions.length > 0 ? suggestions : [
+                  'Analyse complète du système',
+                  'Produits proches de la rupture',
+                  'Nombre d\'utilisateurs actifs',
+                  'Top 5 des produits les plus demandés',
+                ]).map((q, i) => (
+                  <button key={i} className="aichat-suggestion-btn" onClick={() => handleSuggestionClick(q)}>{q}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {messages.map((msg, i) => (
+            <div key={i} className={`aichat-msg ${msg.role === 'user' ? 'aichat-msg-user' : 'aichat-msg-ai'}`}>
+              <div className={`aichat-msg-avatar ${msg.role === 'user' ? 'aichat-msg-avatar-user' : ''}`}>
+                {msg.role === 'user' ? '👤' : '🤖'}
+              </div>
+              <div className="aichat-msg-bubble">{renderMessage(msg)}</div>
+            </div>
+          ))}
+          {loading && (
+            <div className="aichat-msg aichat-msg-ai">
+              <div className="aichat-msg-avatar">🤖</div>
+              <div className="aichat-msg-bubble">
+                <div className="aichat-typing">
+                  <span className="aichat-typing-dot" />
+                  <span className="aichat-typing-dot" />
+                  <span className="aichat-typing-dot" />
+                </div>
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+
+          {messages.length > 0 && suggestions.length > 0 && !loading && (
+            <div className="aichat-embedded-suggestions">
+              <div className="aichat-suggestions-title">💡 Suggestions</div>
+              <div className="aichat-suggestions-grid">
+                {suggestions.map((q, i) => (
+                  <button key={i} className="aichat-suggestion-btn" onClick={() => handleSuggestionClick(q)}>{q}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="aichat-embedded-footer">
+          <input
+            className="aichat-input"
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Posez votre question..."
+            disabled={loading}
+          />
+          <button className="aichat-send-btn" onClick={() => handleSend()} disabled={loading || !input.trim()}>
+            {loading ? '⏳' : '➤'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (pageContext === 'Dashboard') return null;
+
   return (
     <>
       <button
         className={`aichat-fab ${open ? 'aichat-fab-open' : ''}`}
         onClick={() => setOpen(o => !o)}
-        title="المساعد الذكي"
+        title="Assistant Intelligent"
       >
         {open ? '✕' : '🤖'}
         {!open && unread > 0 && <span className="aichat-fab-badge">{unread}</span>}
@@ -156,26 +259,25 @@ const AIChat = () => {
             <div className="aichat-header-info">
               <span className="aichat-avatar">🧠</span>
               <div>
-                <div className="aichat-title">AI Assistant</div>
-                <div className="aichat-subtitle">GestMag الذكي</div>
+                <div className="aichat-title">Assistant IA</div>
+                <div className="aichat-subtitle">GestMag Intelligent</div>
               </div>
             </div>
-            <button className="aichat-clear-btn" onClick={handleClear} title="مسح المحادثة">
-              🗑️
-            </button>
+          <button className="aichat-clear-btn" onClick={handleClear} title="Effacer la conversation">🗑️</button>
           </div>
 
           <div className="aichat-body">
+            {messages.length === 0 && (
+              <div className="aichat-empty-state">
+                <p>👋 Bonjour ! Je suis l'assistant GestMag.<br />Posez-moi des questions sur le stock, les utilisateurs et les fournisseurs.</p>
+              </div>
+            )}
             {messages.map((msg, i) => (
               <div key={i} className={`aichat-msg ${msg.role === 'user' ? 'aichat-msg-user' : 'aichat-msg-ai'}`}>
-                {msg.role === 'ai' || msg.role === 'assistant' ? (
-                  <div className="aichat-msg-avatar">🤖</div>
-                ) : (
-                  <div className="aichat-msg-avatar aichat-msg-avatar-user">👤</div>
-                )}
-                <div className="aichat-msg-bubble">
-                  {renderMessage(msg)}
+                <div className={`aichat-msg-avatar ${msg.role === 'user' ? 'aichat-msg-avatar-user' : ''}`}>
+                  {msg.role === 'user' ? '👤' : '🤖'}
                 </div>
+                <div className="aichat-msg-bubble">{renderMessage(msg)}</div>
               </div>
             ))}
             {loading && (
@@ -193,16 +295,18 @@ const AIChat = () => {
             <div ref={messagesEndRef} />
           </div>
 
-          {messages.length <= 2 && !loading && (
+          {messages.length === 0 && !loading && (
             <div className="aichat-suggestions">
-              <div className="aichat-suggestions-title">💡 أسئلة مقترحة</div>
+              <div className="aichat-suggestions-title">💡 Questions suggérées</div>
               <div className="aichat-suggestions-grid">
-                {SUGGESTED_QUESTIONS.map((q, i) => (
-                  <button key={i} className="aichat-suggestion-btn" onClick={() => {
-                    setInput(q);
-                  }}>
-                    {q}
-                  </button>
+                {(suggestions.length > 0 ? suggestions : [
+                  'Produits proches de la rupture',
+                  'Nombre d\'utilisateurs actifs',
+                  'Meilleures catégories par stock',
+                  'Demandes en attente',
+                  'Valeur totale du stock actuel',
+                ]).map((q, i) => (
+                  <button key={i} className="aichat-suggestion-btn" onClick={() => handleSuggestionClick(q)}>{q}</button>
                 ))}
               </div>
             </div>
@@ -214,14 +318,10 @@ const AIChat = () => {
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="اكتب سؤالك هنا..."
+            placeholder="Posez votre question..."
               disabled={loading}
             />
-            <button
-              className="aichat-send-btn"
-              onClick={handleSend}
-              disabled={loading || !input.trim()}
-            >
+            <button className="aichat-send-btn" onClick={() => handleSend()} disabled={loading || !input.trim()}>
               {loading ? '⏳' : '➤'}
             </button>
           </div>

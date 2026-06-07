@@ -4,8 +4,8 @@ import { getNotifications, getUnreadCount, markAsRead, markAllAsRead } from '../
 export const list = async (req, res) => {
   try {
     const { page, limit, type } = req.query;
-    const notifications = await getNotifications({ page, limit, type });
-    const total = await getUnreadCount();
+    const notifications = await getNotifications({ page, limit, type, userId: req.user.id });
+    const total = await getUnreadCount(req.user.id);
     res.json({ success: true, data: notifications, total });
   } catch (error) {
     console.error('❌ Error listing notifications:', error);
@@ -15,7 +15,7 @@ export const list = async (req, res) => {
 
 export const unreadCount = async (req, res) => {
   try {
-    const count = await getUnreadCount();
+    const count = await getUnreadCount(req.user.id);
     res.json({ success: true, count });
   } catch (error) {
     console.error('❌ Error getting unread count:', error);
@@ -26,7 +26,7 @@ export const unreadCount = async (req, res) => {
 export const read = async (req, res) => {
   try {
     const { id } = req.params;
-    const affected = await markAsRead(id);
+    const affected = await markAsRead(id, req.user.id);
     res.json({ success: true, affectedRows: affected });
   } catch (error) {
     console.error('❌ Error marking notification as read:', error);
@@ -36,7 +36,7 @@ export const read = async (req, res) => {
 
 export const readAll = async (req, res) => {
   try {
-    const affected = await markAllAsRead();
+    const affected = await markAllAsRead(req.user.id);
     res.json({ success: true, affectedRows: affected });
   } catch (error) {
     console.error('❌ Error marking all as read:', error);

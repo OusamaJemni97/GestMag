@@ -73,34 +73,114 @@ export const createDemande = (req, res) => {
   });
 };
 
+// ─── Helper: build filter conditions ───
+const buildDemandeFilters = (params, userId = null) => {
+  const conditions = [];
+  const values = [];
+
+  if (userId) {
+    conditions.push('d.demandeur_id = ?');
+    values.push(userId);
+  }
+
+  if (params.statut) {
+    conditions.push('d.statut = ?');
+    values.push(params.statut);
+  }
+
+  if (params.date_from) {
+    conditions.push('d.created_at >= ?');
+    values.push(params.date_from);
+  }
+
+  if (params.date_to) {
+    conditions.push('d.created_at <= ?');
+    values.push(params.date_to + ' 23:59:59');
+  }
+
+  if (params.search) {
+    conditions.push('(p.nom LIKE ? OR d.justification LIKE ?)');
+    const s = `%${params.search}%`;
+    values.push(s, s);
+  }
+
+  if (params.demandeur_id) {
+    conditions.push('d.demandeur_id = ?');
+    values.push(params.demandeur_id);
+  }
+
+  return { conditions, values };
+};
+
 /**
- * Get demands of the logged‑in user
+ * Get demands of the logged‑in user (with filters + pagination)
  */
 export const getMyDemandes = (req, res) => {
-  const userId = req.user.id;
-  const query = `SELECT d.*, p.nom AS produit_nom
-                 FROM demandes_departement d
-                 JOIN produits p ON d.produit_id = p.id
-                 WHERE d.demandeur_id = ?
-                 ORDER BY d.created_at DESC`;
-  db.query(query, [userId], (err, rows) => {
+  const { date_from, date_to, statut, search, page = 1, limit = 20 } = req.query;
+  const { conditions, values } = buildDemandeFilters(
+    { date_from, date_to, statut, search },
+    req.user.id
+  );
+  const where = conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '';
+
+  const baseQuery = `FROM demandes_departement d JOIN produits p ON d.produit_id = p.id ${where}`;
+
+  db.query(`SELECT COUNT(*) as total ${baseQuery}`, values, (err, countResult) => {
     if (err) return res.status(500).json({ success: false, message: 'Erreur DB' });
-    res.json({ success: true, data: rows });
+    const total = countResult[0].total;
+    const totalPages = Math.ceil(total / limit);
+    const offset = (page - 1) * limit;
+
+    db.query(
+      `SELECT d.*, p.nom AS produit_nom ${baseQuery} ORDER BY d.created_at DESC LIMIT ? OFFSET ?`,
+      [...values, Number(limit), offset],
+      (err, rows) => {
+        if (err) return res.status(500).json({ success: false, message: 'Erreur DB' });
+        res.json({
+          success: true,
+          data: rows,
+          pagination: { page: Number(page), limit: Number(limit), total, totalPages },
+        });
+      }
+    );
   });
 };
 
 /**
- * Get all demands (admin/gestionnaire only)
+ * Get all demands (admin/gestionnaire only, with filters + pagination)
  */
 export const getAllDemandes = (req, res) => {
-  const query = `SELECT d.*, p.nom AS product_name, p.quantite AS stock_quantite, u.nom AS demandeur_nom, u.prenom AS demandeur_prenom
-                 FROM demandes_departement d
-                 JOIN produits p ON d.produit_id = p.id
-                 JOIN users u ON d.demandeur_id = u.id
-                 ORDER BY d.created_at DESC`;
-  db.query(query, (err, rows) => {
+  const { date_from, date_to, statut, search, demandeur_id, page = 1, limit = 20 } = req.query;
+  const { conditions, values } = buildDemandeFilters({
+    date_from, date_to, statut, search, demandeur_id
+  });
+  const where = conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '';
+
+  const baseQuery = `FROM demandes_departement d
+                     JOIN produits p ON d.produit_id = p.id
+                     JOIN users u ON d.demandeur_id = u.id ${where}`;
+
+  db.query(`SELECT COUNT(*) as total ${baseQuery}`, values, (err, countResult) => {
     if (err) return res.status(500).json({ success: false, message: 'Erreur DB' });
-    res.json({ success: true, data: rows });
+    const total = countResult[0].total;
+    const totalPages = Math.ceil(total / limit);
+    const offset = (page - 1) * limit;
+
+    db.query(
+      `SELECT d.*, p.nom AS product_name, p.quantite AS stock_quantite,
+              u.nom AS demandeur_nom, u.prenom AS demandeur_prenom
+       ${baseQuery}
+       ORDER BY d.created_at DESC LIMIT ? OFFSET ?`,
+      [...values, Number(limit), offset],
+      (err, rows) => {
+        if (err) return res.status(500).json({ success: false, message: 'Erreur DB' });
+        res.json({
+          success: true,
+          data: rows,
+          pagination: { page: Number(page), limit: Number(limit), total, totalPages },
+        });
+      }
+    );
   });
 };
 
@@ -199,6 +279,20 @@ export const updateStatut = async (req, res) => {
   } finally {
     if (conn) conn.release();
   }
+};
+
+/**
+ * Get distinct demandeurs (for filter dropdown, admin/gestionnaire only)
+ */
+export const getDemandeurs = (req, res) => {
+  const query = `SELECT DISTINCT u.id, u.nom, u.prenom
+                 FROM demandes_departement d
+                 JOIN users u ON d.demandeur_id = u.id
+                 ORDER BY u.nom, u.prenom`;
+  db.query(query, (err, rows) => {
+    if (err) return res.status(500).json({ success: false, message: 'Erreur DB' });
+    res.json({ success: true, data: rows });
+  });
 };
 
 /**

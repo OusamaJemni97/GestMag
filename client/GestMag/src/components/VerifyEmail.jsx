@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import '../styles/VerifyEmail.css';
+import { API_BASE } from '../services/config.js';
 
 const VerifyEmail = () => {
   const [searchParams] = useSearchParams();
@@ -23,7 +24,7 @@ const VerifyEmail = () => {
     // دالة لاستدعاء الـ API الخاص بتوثيق الإيميل في الخادم
     const verify = async () => {
       try {
-        const response = await fetch(`http://localhost:5000/api/auth/verify-email/${token}`);
+        const response = await fetch(`${API_BASE}/auth/verify-email/${token}`);
         const data = await response.json();
 
         if (response.ok) {

@@ -8,8 +8,6 @@ import {
   getFournisseurs,
   getProduitHistory,
   getStockMovements,
-  exportMovementsPDF,
-  exportMovementsExcel,
 } from '../controllers/produitController.js';
 import { getCategories } from '../controllers/categorieController.js';
 import { authorize } from '../middleware/roleMiddleware.js';
@@ -57,22 +55,8 @@ gestionProduitRoutes.get(
 // GET /api/gestionProduits/movements — admin + gestionnaire
 gestionProduitRoutes.get(
   '/movements',
-  authorize('administrateur', 'gestionnaire_magasin'),
+  authorize('administrateur', 'gestionnaire_magasin', 'responsable_departement'),
   getStockMovements
-);
-
-// GET /api/gestionProduits/movements/export/pdf — admin + gestionnaire
-gestionProduitRoutes.get(
-  '/movements/export/pdf',
-  authorize('administrateur', 'gestionnaire_magasin'),
-  exportMovementsPDF
-);
-
-// GET /api/gestionProduits/movements/export/excel — admin + gestionnaire
-gestionProduitRoutes.get(
-  '/movements/export/excel',
-  authorize('administrateur', 'gestionnaire_magasin'),
-  exportMovementsExcel
 );
 
 // GET /api/gestionProduits/:id — admin + gestionnaire (gardé en dernier pour éviter les conflits)

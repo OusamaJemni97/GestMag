@@ -350,9 +350,122 @@
   background: #fee2e2;
 }
 
+/* ── filters bar ── */
+.demande-filters-bar {
+  margin-bottom: 16px;
+}
+
+.demande-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.demande-filter-select,
+.demande-filter-input,
+.demande-filter-date {
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  background: #fff;
+  color: #374151;
+  min-width: 140px;
+  outline: none;
+  transition: border-color .2s;
+}
+
+.demande-filter-select:focus,
+.demande-filter-input:focus,
+.demande-filter-date:focus {
+  border-color: #7c3aed;
+}
+
+.demande-filter-input {
+  min-width: 180px;
+}
+
+.demande-filter-btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #7c3aed;
+  color: #fff;
+  transition: background .2s;
+}
+
+.demande-filter-btn:hover {
+  background: #6d28d9;
+}
+
+.demande-filter-reset {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.demande-filter-reset:hover {
+  background: #d1d5db;
+}
+
+.demande-demandeur-cell {
+  font-weight: 500;
+  color: #7c3aed;
+}
+
+/* ── pagination ── */
+.demande-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px 0;
+}
+
+.demande-page-btn {
+  padding: 6px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  background: #fff;
+  color: #374151;
+  transition: all .2s;
+}
+
+.demande-page-btn:hover:not(:disabled) {
+  background: #7c3aed;
+  color: #fff;
+  border-color: #7c3aed;
+}
+
+.demande-page-btn:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.demande-page-info {
+  font-size: 13px;
+  color: #6b7280;
+}
+
 /* ── responsive ── */
 @media (max-width: 900px) {
   .demande-produit-grid {
     grid-template-columns: 1fr;
+  }
+  .demande-filters-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .demande-filter-select,
+  .demande-filter-input,
+  .demande-filter-date {
+    min-width: auto;
+    width: 100%;
   }
 }

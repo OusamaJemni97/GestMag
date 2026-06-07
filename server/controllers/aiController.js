@@ -2,7 +2,7 @@ import { processMessage } from '../services/aiService.js';
 
 export const chat = async (req, res) => {
   try {
-    const { message, history } = req.body;
+    const { message, history, context } = req.body;
 
     if (!message || typeof message !== 'string' || message.trim().length === 0) {
       return res.status(400).json({
@@ -11,7 +11,7 @@ export const chat = async (req, res) => {
       });
     }
 
-    const result = await processMessage(message.trim(), history || []);
+    const result = await processMessage(message.trim(), history || [], context);
 
     return res.json({
       success: true,

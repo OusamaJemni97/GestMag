@@ -184,7 +184,10 @@ export const generateHandoverQR = async (req, res) => {
 // ─── Verify Final QR (History lookup) ───
 export const verifyFinalQR = (req, res) => {
     const { data, sig } = req.body;
-    // ... logic remains similar but we'll adapt UI to show handover info
+    if (!data || !sig) {
+        return res.status(400).json({ success: false, message: 'Données QR manquantes' });
+    }
+    res.status(501).json({ success: false, message: 'Fonctionnalité en cours de développement' });
 };
 
 // ─── Get Unit History ───

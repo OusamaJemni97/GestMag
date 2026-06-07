@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import '../styles/CategoriesManagement.css';
+import { API_BASE } from '../services/config.js';
 
-const API = 'http://localhost:5000/api/categories';
+const API = API_BASE + '/categories';
 
 /* ── helpers ── */
 const authHeaders = () => ({
@@ -34,7 +35,7 @@ const CategoriesManagement = () => {
     try {
       const [cRes, pRes] = await Promise.all([
         fetch(API, { headers: authHeaders() }),
-        fetch('http://localhost:5000/api/gestionProduits/produits', { headers: { Authorization: `Bearer ${token}` } })
+        fetch(`${API_BASE}/gestionProduits/produits`, { headers: { Authorization: `Bearer ${token}` } })
       ]);
       const cData = await cRes.json();
       const pData = await pRes.json();
@@ -54,12 +55,12 @@ const CategoriesManagement = () => {
     // جلب دور المستخدم للتأكد من الصلاحيات
     const token = localStorage.getItem('accessToken');
     if (!token) return;
-    fetch('http://localhost:5000/api/auth/me', { headers: authHeaders() })
+    fetch(`${API_BASE}/auth/me`, { headers: authHeaders() })
       .then(r => r.json())
       .then(d => {
         if (d.success && d.user?.roles) setUserRoles(d.user.roles);
       })
-      .catch(() => {});
+      .catch((err) => { console.error('Erreur chargement catégories:', err); });
 
     fetchData();
   }, [fetchData]);

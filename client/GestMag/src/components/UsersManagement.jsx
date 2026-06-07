@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import '../styles/UsersManagement.css';
+import { API_BASE } from '../services/config.js';
 
-const API = 'http://localhost:5000/api/gestionUsers';
+const API = API_BASE + '/gestionUsers';
 
 const UsersManagement = () => {
   // حالات تخزين بيانات المستخدمين وحالة التحميل والأخطاء

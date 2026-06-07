@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import '../styles/BonReceptionManagement.css';
 import { getSocket } from '../services/socketClient.js';
+import { API_BASE } from '../services/config.js';
 
-const API = 'http://localhost:5000/api';
+const API = API_BASE;
 
 const BonReceptionManagement = () => {
   const [activeTab, setActiveTab] = useState('list'); // 'list' or 'create'

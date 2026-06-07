@@ -20,15 +20,16 @@ import BonReceptionManagement from './BonReceptionManagement.jsx';
 import ProductTracking from './ProductTracking.jsx';
 import HandoverManagement from './HandoverManagement.jsx';
 import DemandeProduit from './DemandeProduit.jsx';
-import AlertNotificationDropdown from './Alerts/AlertNotificationDropdown.jsx';
-import AlertBanner from './Alerts/AlertBanner.jsx';
+
 import AlertPanel from './Alerts/AlertPanel.jsx';
 import AIChat from './AIChat.jsx';
 import NotificationBell from './Notifications/NotificationBell.jsx';
 import NotificationPanel from './Notifications/NotificationPanel.jsx';
 
+import { API_BASE } from '../services/config.js';
+
 /* ─────────────────────────────── helpers ──────────────────────────────── */
-const API = 'http://localhost:5000/api';
+const API = API_BASE;
 
 const authFetch = async (url, token) => {
   const res = await fetch(url, {
@@ -96,7 +97,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true); // Initial loading state
   const [sidebarOpen, setSidebarOpen] = useState(true); // Sidebar state (open/closed)
   const [activeNav, setActiveNav] = useState('Dashboard'); // Active navigation item
-  const [alertCount, setAlertCount] = useState(0); // Unresolved alert count
+
 
   /* ── Navigation items ── */
   const navItems = [
@@ -109,8 +110,6 @@ const Dashboard = () => {
     { label: 'Remise',      icon: '📤' },
     { label: 'Demande Produit', icon: '📋' },
     { label: 'Utilisateurs', icon: '👥' },
-    { label: 'Alertes', icon: '🔔' },
-    { label: 'الإشعارات', icon: '🔔' },
     { label: 'Calendrier', icon: '📅' },
     { label: 'Paramètres', icon: '⚙️' },
     { label: 'Compte',    icon: '👤' },
@@ -219,7 +218,7 @@ const Dashboard = () => {
     if (!token) return;
     authFetch(`${API}/gestionUsers/users`, token)
       .then(d => setRecentUsers((d.data || []).slice(0, 5)))
-      .catch(() => {});
+      .catch((err) => { console.error('Erreur chargement Dashboard:', err); });
   }, []);
   /* ── chart data: Volume par catégorie ── */
   const chartData = categories.map(c => {
@@ -256,9 +255,9 @@ const Dashboard = () => {
           <p className="nav-section-label">{sidebarOpen ? 'Menu' : ''}</p>
           {navItems
             .filter(item => {
-              // 'Demande Produit' visible uniquement pour responsable_departement
+              // 'Demande Produit' visible pour responsable, admin, gestionnaire
               if (item.label === 'Demande Produit') {
-                return user?.roles?.includes('responsable_departement');
+                return user?.roles?.some(r => ['responsable_departement', 'administrateur', 'gestionnaire_magasin'].includes(r));
               }
               // Only admins can see the 'Utilisateurs' module
               if (item.label === 'Utilisateurs') {
@@ -268,13 +267,9 @@ const Dashboard = () => {
               if (item.label === 'Catégories') {
                 return user?.roles?.includes('gestionnaire_magasin') || user?.roles?.includes('administrateur');
               }
-              // Alertes visible seulement pour admin et gestionnaire
-              if (item.label === 'Alertes') {
-                return user?.roles?.includes('administrateur') || user?.roles?.includes('gestionnaire_magasin');
-              }
-              // Responsable département ne voit que 'Demande Produit', 'الإشعارات' et 'Compte'
+              // Responsable département ne voit que 'Demande Produit', 'Produits' et 'Compte'
               if (user?.roles?.includes('responsable_departement')) {
-                return ['Demande Produit', 'الإشعارات', 'Compte'].includes(item.label);
+                return ['Demande Produit', 'Produits', 'Compte'].includes(item.label);
               }
               return true;
             })
@@ -286,16 +281,10 @@ const Dashboard = () => {
               >
                 <span className="nav-icon">
                   {item.icon}
-                  {item.label === 'Alertes' && alertCount > 0 && (
-                    <span className="nav-alert-count">{alertCount}</span>
-                  )}
                 </span>
                 {sidebarOpen && (
                   <span className="nav-label">
                     {item.label}
-                    {item.label === 'Alertes' && alertCount > 0 && (
-                      <span className="nav-alert-count-label">({alertCount})</span>
-                    )}
                   </span>
                 )}
               </button>
@@ -313,11 +302,7 @@ const Dashboard = () => {
           </button>
 
           <div className="topbar-right">
-            <AlertNotificationDropdown
-              onAlertCountChange={setAlertCount}
-              onViewAll={() => setActiveNav('Alertes')}
-            />
-            <NotificationBell />
+            <NotificationBell onNavigate={setActiveNav} />
             <div className="topbar-user">
               <div className="user-avatar">{user?.nom?.[0]?.toUpperCase() || 'U'}</div>
               <span className="user-name">{user?.nom} {user?.prenom}</span>
@@ -359,16 +344,23 @@ const Dashboard = () => {
           {/* Display ProfilePage on choice (Compte) */}
           {activeNav === 'Compte' && <ProfilePage currentUser={user} />}
 
-          {/* Display AlertPanel on choice */}
-          {activeNav === 'Alertes' && <AlertPanel />}
-
-          {activeNav === 'الإشعارات' && <NotificationPanel />}
+          {/* Display merged Notifications page */}
+          {activeNav === 'Notifications' && (
+            <>
+              <h2 className="section-title">🔔 Notifications</h2>
+              <div className="notifications-merged">
+                <div className="notifications-section">
+                  <AlertPanel />
+                </div>
+                <div className="notifications-section" style={{ marginTop: '24px' }}>
+                  <NotificationPanel />
+                </div>
+              </div>
+            </>
+          )}
 
           {activeNav === 'Dashboard' && (
             <>
-              {/* ── Alert Banner ── */}
-              <AlertBanner onViewAlerts={() => setActiveNav('Alertes')} />
-
               {/* ── Stat cards row ── */}
               <div className="stat-cards">
             <div className="stat-card">
@@ -480,13 +472,18 @@ const Dashboard = () => {
             </div>
 
           </div>
+
+            {/* ── AI Chat embedded card ── */}
+            <div className="chart-card" style={{ minHeight: '480px' }}>
+              <AIChat embedded pageContext="Dashboard" />
+            </div>
           </>
           )}
         </div>
       </div>
 
       {/* ══════════════ AI CHAT FLOATING WIDGET ══════════════ */}
-      <AIChat />
+      <AIChat pageContext={activeNav} />
     </div>
   );
 };

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import '../styles/ProduitsManagement.css'; // Re-use styles
+import { API_BASE } from '../services/config.js';
 
-const API = 'http://localhost:5000/api/gestionProduits/produits';
+const API = API_BASE + '/gestionProduits/produits';
 
 const EtatStock = () => {
     const [produits, setProduits] = useState([]);

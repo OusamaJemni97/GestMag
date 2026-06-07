@@ -22,17 +22,17 @@ const typeIcons = {
 const defaultIcon = '🔔';
 
 const typeFilters = [
-  { value: '', label: 'الكل' },
-  { value: 'produit_', label: 'المنتجات' },
-  { value: 'categorie_', label: 'الفئات' },
-  { value: 'fournisseur_', label: 'الموردين' },
-  { value: 'utilisateur_', label: 'المستخدمين' },
-  { value: 'demande_', label: 'الطلبات' },
-  { value: 'stock_', label: 'المخزون' },
-  { value: 'alerte_', label: 'التنبيهات' },
-  { value: 'profil_', label: 'الملف الشخصي' },
+  { value: '', label: 'Tout' },
+  { value: 'produit_', label: 'Produits' },
+  { value: 'categorie_', label: 'Catégories' },
+  { value: 'fournisseur_', label: 'Fournisseurs' },
+  { value: 'utilisateur_', label: 'Utilisateurs' },
+  { value: 'demande_', label: 'Demandes' },
+  { value: 'stock_', label: 'Stock' },
+  { value: 'alerte_', label: 'Alertes' },
+  { value: 'profil_', label: 'Profil' },
   { value: 'qr_', label: 'QR' },
-  { value: 'unite_', label: 'الوحدات' },
+  { value: 'unite_', label: 'Unités' },
 ];
 
 const NotificationPanel = () => {
@@ -80,10 +80,10 @@ const NotificationPanel = () => {
   return (
     <div className="notification-panel">
       <div className="notification-panel-header">
-        <h2>الإشعارات</h2>
+        <h2>Notifications</h2>
         {unreadCount > 0 && (
           <button className="mark-all-read-btn" onClick={handleMarkAllRead}>
-            تعيين الكل مقروء ({unreadCount})
+            Tout marquer lu ({unreadCount})
           </button>
         )}
       </div>
@@ -102,7 +102,7 @@ const NotificationPanel = () => {
 
       <div className="notification-panel-list">
         {notifications.length === 0 && !loading && (
-          <div className="notification-empty">لا توجد إشعارات</div>
+          <div className="notification-empty">Aucune notification</div>
         )}
         {notifications.map((n) => (
           <div
@@ -120,9 +120,9 @@ const NotificationPanel = () => {
             </div>
           </div>
         ))}
-        {loading && <div className="notification-loading">جاري التحميل...</div>}
+        {loading && <div className="notification-loading">Chargement...</div>}
         {hasMore && !loading && (
-          <button className="load-more-btn" onClick={loadMore}>المزيد</button>
+          <button className="load-more-btn" onClick={loadMore}>Plus</button>
         )}
       </div>
     </div>

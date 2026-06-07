@@ -1,4 +1,5 @@
-const API = 'http://localhost:5000/api';
+import { API_BASE } from './config.js';
+const API = API_BASE;
 
 const authHeaders = () => {
   const token = localStorage.getItem('accessToken');
@@ -35,6 +36,20 @@ export const markAllNotificationsRead = async () => {
     method: 'PUT',
     headers: authHeaders(),
   });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+};
+
+/* ── Alertes API ── */
+export const fetchUnresolvedAlertCount = async () => {
+  const res = await fetch(`${API}/alertes/unresolved-count`, { headers: authHeaders() });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+};
+
+export const fetchAlerts = async (params = {}) => {
+  const query = new URLSearchParams(params).toString();
+  const res = await fetch(`${API}/alertes?${query}`, { headers: authHeaders() });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 };

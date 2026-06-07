@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import '../styles/ProfilePage.css';
+import { API_BASE } from '../services/config.js';
 
-const API_PROFILE = 'http://localhost:5000/api/profile';
+const API_PROFILE = API_BASE + '/profile';
 
 const ProfilePage = ({ currentUser }) => {
   const [requests, setRequests] = useState([]);
