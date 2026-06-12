@@ -90,6 +90,12 @@ app.get('/', (req, res) => res.send('🚀 API Running'));
 const io = initSocket(server);
 startCronJobs();
 
+// ماسك الأخطاء العام — يعيد JSON دائماً بدل HTML
+app.use((err, req, res, next) => {
+  console.error('❌ Unhandled error:', err);
+  res.status(500).json({ success: false, message: 'Erreur serveur interne' });
+});
+
 // بدء تشغيل الخادم على المنفذ المحدد
 const PORT = process.env.PORT;
 server.listen(PORT, () => {

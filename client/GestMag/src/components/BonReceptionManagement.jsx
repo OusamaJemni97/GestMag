@@ -104,7 +104,7 @@ const BonReceptionManagement = () => {
       });
       const data = await res.json();
       if (data.success) {
-        alert('Bon de réception enregistré !');
+        alert('✅ Bon de réception enregistré !');
         setFormData({
           date_reception: new Date().toISOString().split('T')[0],
           fournisseur_id: '',
@@ -113,10 +113,16 @@ const BonReceptionManagement = () => {
         fetchBrs();
         setActiveTab('list');
       } else {
-        alert(data.message || 'Erreur lors de l\'enregistrement');
+        const msg = data.error ? `${data.message} (${data.error})` : data.message;
+        alert('❌ ' + msg);
       }
     } catch (err) {
-      alert('Erreur réseau');
+      console.error('❌ Erreur lors de l\'enregistrement du BR:', err);
+      if (err instanceof TypeError) {
+        alert('Erreur réseau : vérifiez que le serveur est accessible');
+      } else {
+        alert('Erreur lors du traitement de la réponse du serveur');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -296,6 +302,9 @@ const BonReceptionManagement = () => {
             </div>
             
             <div className="br-modal-body">
+              <div className="br-print-header">
+                <h2>Bon de Réception</h2>
+              </div>
               <div className="br-details-grid">
                 <div><strong>N° Bon:</strong> {selectedBr.num_br}</div>
                 <div><strong>Date:</strong> {new Date(selectedBr.date_reception).toLocaleDateString()}</div>

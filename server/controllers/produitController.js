@@ -70,13 +70,21 @@ export const createProduit = (req, res) => {
   if (!nom)
     return res.status(400).json({ success: false, message: 'Le nom du produit est obligatoire' });
 
-  // إذا لم يتم إرسال كود، نقوم بتوليد واحد تلقائياً للحفاظ على سلامة القاعدة
-  if (!code) {
-    code = `PRD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-  }
+  // التحقق من عدم وجود منتج بنفس الاسم (case-insensitive)
+  db.query('SELECT id FROM produits WHERE LOWER(TRIM(nom)) = LOWER(TRIM(?))', [nom], (err, existing) => {
+    if (err)
+      return res.status(500).json({ success: false, message: 'Erreur serveur' });
 
-  // التحقق من أن الكود غير موجود مسبقاً في قاعدة البيانات
-  db.query('SELECT id FROM produits WHERE code = ?', [code], (err, results) => {
+    if (existing.length > 0)
+      return res.status(400).json({ success: false, message: 'Un produit avec ce nom existe déjà' });
+
+    // إذا لم يتم إرسال كود، نقوم بتوليد واحد تلقائياً للحفاظ على سلامة القاعدة
+    if (!code) {
+      code = `PRD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    }
+
+    // التحقق من أن الكود غير موجود مسبقاً في قاعدة البيانات
+    db.query('SELECT id FROM produits WHERE code = ?', [code], (err, results) => {
     if (err)
       return res.status(500).json({ success: false, message: 'Erreur serveur' });
 
@@ -111,6 +119,7 @@ export const createProduit = (req, res) => {
       }
     );
   });
+  });
 };
 
 // ─── تعديل منتج ───
@@ -125,29 +134,38 @@ export const updateProduit = (req, res) => {
     if (results.length === 0)
       return res.status(404).json({ success: false, message: 'Produit introuvable' });
 
-    // استعلام تحديث البيانات الأساسية فقط
-    const query = `
-      UPDATE produits 
-      SET nom = ?, categorie_id = ?, seuil_min = ?
-      WHERE id = ?
-    `;
+    // التحقق من عدم وجود منتج آخر بنفس الاسم
+    db.query('SELECT id FROM produits WHERE LOWER(TRIM(nom)) = LOWER(TRIM(?)) AND id != ?', [nom, id], (err, dupes) => {
+      if (err)
+        return res.status(500).json({ success: false, message: 'Erreur serveur' });
 
-    db.query(query, [nom, categorie_id || null, seuil_min || 0, id],
-      (err) => {
-        if (err) {
-          console.error('❌ Erreur updateProduit:', err);
-          return res.status(500).json({ success: false, message: 'Erreur serveur' });
+      if (dupes.length > 0)
+        return res.status(400).json({ success: false, message: 'Un produit avec ce nom existe déjà' });
+
+      // استعلام تحديث البيانات الأساسية فقط
+      const query = `
+        UPDATE produits 
+        SET nom = ?, categorie_id = ?, seuil_min = ?
+        WHERE id = ?
+      `;
+
+      db.query(query, [nom, categorie_id || null, seuil_min || 0, id],
+        (err) => {
+          if (err) {
+            console.error('❌ Erreur updateProduit:', err);
+            return res.status(500).json({ success: false, message: 'Erreur serveur' });
+          }
+
+          const historyQuery = 'INSERT INTO produit_historique (produit_id, action, utilisateur_id, details) VALUES (?, ?, ?, ?)';
+          const details = JSON.stringify({ nom, action: 'Modification simplifiée' });
+          db.query(historyQuery, [id, 'MODIFICATION', req.user.id, details]);
+
+          createNotification('produit_modifie', `Produit "${nom}" modifié`, { type: 'produit', id });
+
+          res.status(200).json({ success: true, message: 'Produit mis à jour avec succès' });
         }
-
-        const historyQuery = 'INSERT INTO produit_historique (produit_id, action, utilisateur_id, details) VALUES (?, ?, ?, ?)';
-        const details = JSON.stringify({ nom, action: 'Modification simplifiée' });
-        db.query(historyQuery, [id, 'MODIFICATION', req.user.id, details]);
-
-        createNotification('produit_modifie', `Produit "${nom}" modifié`, { type: 'produit', id });
-
-        res.status(200).json({ success: true, message: 'Produit mis à jour avec succès' });
-      }
-    );
+      );
+    });
   });
 };
 

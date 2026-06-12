@@ -247,7 +247,7 @@ const Dashboard = () => {
       {/* ══════════════ SIDEBAR ══════════════ */}
       <aside className={`dash-sidebar ${sidebarOpen ? 'open' : 'closed'}`}>
         <div className="sidebar-logo">
-          <span className="logo-icon">⟳</span>
+          <img src="/GestMag/LOGO_Gestmag.png" alt="GestMag" className="logo-icon" />
           {sidebarOpen && <span className="logo-text">GestMag</span>}
         </div>
 
@@ -257,7 +257,7 @@ const Dashboard = () => {
             .filter(item => {
               // 'Demande Produit' visible pour responsable, admin, gestionnaire
               if (item.label === 'Demande Produit') {
-                return user?.roles?.some(r => ['responsable_departement', 'administrateur', 'gestionnaire_magasin'].includes(r));
+                return user?.roles?.includes('responsable_departement');
               }
               // Only admins can see the 'Utilisateurs' module
               if (item.label === 'Utilisateurs') {

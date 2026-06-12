@@ -9,21 +9,26 @@ class BonReceptionController {
   async create(req, res) {
     const { date_reception, fournisseur_id, items } = req.body;
     let { num_br } = req.body;
-    const utilisateur_id = req.user.id;
-    const promiseDb = db.promise();
-
-    // 0. Auto-generate BR Number if missing
-    if (!num_br) {
-      const today = new Date().toISOString().split('T')[0].replace(/-/g, '');
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000); // 4 random digits
-      num_br = `BR-${today}-${randomSuffix}`;
-    }
+    let conn;
 
     try {
-      await promiseDb.beginTransaction();
+      const utilisateur_id = req.user?.id;
+      if (!utilisateur_id) {
+        return res.status(401).json({ success: false, message: 'Utilisateur non authentifié' });
+      }
+
+      // Auto-generate BR Number if missing
+      if (!num_br) {
+        const today = new Date().toISOString().split('T')[0].replace(/-/g, '');
+        const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+        num_br = `BR-${today}-${randomSuffix}`;
+      }
+
+      conn = await db.promise().getConnection();
+      await conn.beginTransaction();
 
       // 1. Insert into bons_reception
-      const [brResult] = await promiseDb.query(
+      const [brResult] = await conn.query(
         'INSERT INTO bons_reception (num_br, date_reception, fournisseur_id, utilisateur_id) VALUES (?, ?, ?, ?)',
         [num_br, date_reception, fournisseur_id || null, utilisateur_id]
       );
@@ -37,26 +42,26 @@ class BonReceptionController {
           if (!produit_id || quantite <= 0) continue;
 
           // A. Insert into br_details
-          await promiseDb.query(
+          await conn.query(
             'INSERT INTO br_details (br_id, produit_id, quantite, prix_unitaire) VALUES (?, ?, ?, ?)',
             [brId, produit_id, quantite, prix_unitaire || 0]
           );
 
           // B. Update stock in produits table
-          await promiseDb.query(
+          await conn.query(
             'UPDATE produits SET quantite = quantite + ? WHERE id = ?',
             [quantite, produit_id]
           );
 
           // C. Record stock movement
-          await promiseDb.query(
-            'INSERT INTO mouvements_stock (produit_id, type, quantite, utilisateur_id, date_mouvement) VALUES (?, "ENTREE", ?, ?, NOW())',
+          await conn.query(
+            'INSERT INTO mouvements_stock (produit_id, type, quantite, utilisateur_id, date_mouvement) VALUES (?, \'ENTREE\', ?, ?, NOW())',
             [produit_id, quantite, utilisateur_id]
           );
         }
       }
 
-      await promiseDb.commit();
+      await conn.commit();
 
       for (const item of items) {
         const { produit_id, quantite } = item;
@@ -69,9 +74,11 @@ class BonReceptionController {
       res.status(201).json({ success: true, message: 'Bon de réception enregistré avec succès', br_id: brId });
 
     } catch (error) {
-      await promiseDb.rollback();
+      if (conn) { try { await conn.rollback(); } catch {} }
       console.error('❌ Error creating BR:', error);
       res.status(500).json({ success: false, message: 'Erreur lors de l\'enregistrement du bon de réception', error: error.message });
+    } finally {
+      if (conn) conn.release();
     }
   }
 

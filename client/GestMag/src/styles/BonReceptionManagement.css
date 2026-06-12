@@ -317,11 +317,37 @@
 
 .col-center { text-align: center; }
 
+.br-print-header { display: none; }
+
 @media print {
-  .dash-sidebar, .dash-topbar, .br-header, .br-tabs, .br-modal-header, .br-modal-footer, .br-modal-overlay {
-    display: none !important;
+  body * { visibility: hidden; }
+  .br-modal-overlay, .br-modal-overlay * { visibility: visible; }
+  .br-modal-overlay {
+    position: fixed !important;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: none !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: flex-start;
+    justify-content: center;
   }
-  .br-modal { position: static; box-shadow: none; max-height: none; width: 100%; }
-  .br-modal-overlay { position: static; background: none; backdrop-filter: none; padding: 0; }
+  .br-modal {
+    position: static !important;
+    box-shadow: none;
+    max-height: none;
+    width: 100%;
+    max-width: 800px;
+    margin: 20mm auto;
+    border: none;
+    border-radius: 0;
+  }
+  .br-modal-header, .br-modal-footer, .br-close-btn,
+  .dash-sidebar, .dash-topbar, .br-header, .br-tabs { display: none !important; }
+  .br-print-header { display: block !important; text-align: center; margin-bottom: 1.5rem; }
+  .br-print-header h2 { font-size: 1.5rem; color: #000; margin: 0; }
+  .br-modal-body { padding: 0 !important; }
+  .br-details-grid { border: 1px solid #ccc; background: none; }
+  .br-items-table th { background: #f0f0f0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 

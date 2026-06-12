@@ -63,6 +63,7 @@ const ProduitsManagement = () => {
   const [editingProd, setEditingProd] = useState(null);
   const [formData,    setFormData]    = useState(EMPTY_FORM);
   const [formError,   setFormError]   = useState('');
+  const [message,     setMessage]     = useState(null);
   const [submitting,  setSubmitting]  = useState(false);
  
   /* ── detail panel ── */
@@ -216,33 +217,57 @@ const ProduitsManagement = () => {
     e.preventDefault();
     if (readOnly) return;
     setFormError('');
- 
+
     if (!formData.nom.trim()) {
       setFormError('Le nom est obligatoire.');
       return;
     }
- 
+
+    // التحقق من عدم وجود منتج بنفس الاسم محلياً
+    const duplicate = produits.find(p =>
+      p.nom.trim().toLowerCase() === formData.nom.trim().toLowerCase() &&
+      (!editingProd || p.id !== editingProd.id)
+    );
+    if (duplicate) {
+      setFormError('Un produit avec ce nom existe déjà.');
+      return;
+    }
+
     setSubmitting(true);
-    const url    = editingProd ? `${API}/up/${editingProd.id}` : `${API}/`;
-    const method = editingProd ? 'PUT' : 'POST';
- 
+    const isEdit   = !!editingProd;
+    const url    = isEdit ? `${API}/up/${editingProd.id}` : `${API}/`;
+    const method = isEdit ? 'PUT' : 'POST';
+
     const payload = {
       ...formData,
       categorie_id:   formData.categorie_id   || null,
       seuil_min:      formData.seuil_min !== '' ? Number(formData.seuil_min) : 0,
     };
- 
+
     try {
       const res  = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(payload) });
       const data = await res.json();
-      if (res.ok) { await fetchProduits(); closeModal(); }
-      else        setFormError(data.message || "Erreur lors de l'enregistrement.");
+      if (res.ok) {
+        await fetchProduits();
+        setFormData(EMPTY_FORM);
+        closeModal();
+        setMessage({ type: 'success', text: isEdit ? '✅ Produit modifié avec succès' : '✅ Produit ajouté avec succès' });
+      } else {
+        setFormError(data.message || "Erreur lors de l'enregistrement.");
+      }
     } catch {
       setFormError('Erreur réseau.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  /* auto-dismiss message after 4s */
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(null), 4000);
+    return () => clearTimeout(t);
+  }, [message]);
  
   /* ─────────────── delete (gestionnaire only) ─────────────── */
   const handleDelete = async (prod) => {
@@ -355,7 +380,15 @@ const ProduitsManagement = () => {
           </div>
         </div>
       </div>
- 
+
+      {/* ══ SUCCESS/ERROR MESSAGE ══ */}
+      {message && (
+        <div className={`pm-message ${message.type}`}>
+          <span>{message.text}</span>
+          <button className="pm-message-close" onClick={() => setMessage(null)}>&times;</button>
+        </div>
+      )}
+
       {/* ══ TOOLBAR ══ */}
       {activeTab === 'list' && (
         <>
