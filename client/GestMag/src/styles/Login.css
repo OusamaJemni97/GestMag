@@ -76,25 +76,6 @@
   color: #374151;
 }
 
-.label-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.forgot-password {
-  font-size: 12px;
-  color: #e84393;
-  text-decoration: none;
-  font-weight: 500;
-  transition: color 0.2s;
-}
-
-.forgot-password:hover {
-  color: #d63384;
-  text-decoration: underline;
-}
-
 .input-wrapper {
   position: relative;
 }

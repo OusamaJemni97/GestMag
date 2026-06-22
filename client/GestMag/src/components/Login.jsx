@@ -75,10 +75,7 @@ const Login = () => {
               </div>
 
               <div className="form-group">
-                <div className="label-row">
-                  <label htmlFor="password">Password</label>
-                  <a href="#" className="forgot-password">forgot Password ?</a>
-                </div>
+                <label htmlFor="password">Password</label>
                 <div className="input-wrapper password-wrapper">
                   <input
                     type={showPassword ? 'text' : 'password'}
